@@ -7,8 +7,10 @@
 
 Data\HerbData.lua
 Data\HerbDataGatherMate.lua
+Data\HerbDataWowheadZones.lua
 Data\OreDataGatherMate.lua
 Data\OreDataWowhead.lua
+Data\OreDataWowheadZones.lua
 Core.lua
 Locale.lua
 Tracking.lua
