@@ -13,8 +13,12 @@ a separate file per category that appends it when the addon loads:
   HerbRoute/Data/OreDataWowheadZones.lua    (ores, HerbRoute_OreData)
 Both files are rewritten from the exports given on the command line: pass every zone export each time.
 
+An object page also lists the other zones where the object grows: --only-region "Mount Hyjal" keeps the
+points of the requested zone and leaves the rest of the database as it is.
+
 usage:
   python3 -I tools/merge_wowhead_zone.py wowhead_zone_616_mapperdata.json [more.json] [--tol 0.5] [--zone 2482=Mount Hyjal]
+      [--only-region "Mount Hyjal"]
       [--report docs/DONNEES_WOWHEAD_ZONES.md]
 """
 import argparse
@@ -114,6 +118,8 @@ def main(argv=None):
     ap.add_argument("--zone", action="append", default=[], help="uiMapId=Region for zones absent from the zone table")
     ap.add_argument("--out-herbs", default=CATEGORIES["herbs"]["out"])
     ap.add_argument("--out-ores", default=CATEGORIES["ores"]["out"])
+    ap.add_argument("--only-region", action="append", default=[],
+                    help="keep only the points of this region (repeatable); an export also holds the other zones of each object")
     ap.add_argument("--tol", type=float, default=0.5)
     ap.add_argument("--report", default=None)
     args = ap.parse_args(argv)
@@ -151,6 +157,8 @@ def main(argv=None):
                         continue
                     per_region[region].extend((round(float(x), 1), round(float(y), 1)) for x, y in it["coords"])
             for region, pts in sorted(per_region.items()):
+                if args.only_region and region not in args.only_region:
+                    continue
                 existing = Grid(base[category].get(region, {}).get(item, []), args.tol)
                 key = (category, region, item)
                 for p in sorted(pts):

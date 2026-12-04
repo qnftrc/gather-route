@@ -52,4 +52,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "zone not mapped: uiMapId 999999" in proc.stderr, proc.stderr
     assert "no data for Empty" in proc.stderr
     assert "Lift Lever" not in open(herbs).read() + open(ores).read()
+    export["objects"]["Marefoil"]["data"]["16"] = [{"coords": [[40.0, 40.0]], "uiMapId": 1447, "uiMapName": "Azshara"}]
+    json.dump(export, open(src, "w"))
+    subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools/merge_wowhead_zone.py"), src,
+                    "--zone-map", os.path.join(ROOT, "docs/DONNEES_GATHERMATE.md"), "--only-region", "Mount Hyjal",
+                    "--out-herbs", herbs, "--out-ores", ores], capture_output=True, text=True, cwd=ROOT, check=True)
+    assert set(load(herbs, "HerbRoute_Data")) == {"Mount Hyjal"}, "the other zones of an object are left out"
     print("WOWHEAD ZONE OK")

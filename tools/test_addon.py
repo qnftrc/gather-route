@@ -1933,7 +1933,7 @@ for _, o in ipairs(ores) do assert(not HerbRoute_Data["Elwynn Forest"][o], "ore 
 local total = 0
 for _, regions in pairs(HerbRoute_OreData) do for _, pts in pairs(regions) do total = total + #pts for _, p in ipairs(pts) do
   assert(p[1] >= 0 and p[1] <= 100 and p[2] >= 0 and p[2] <= 100) end end end
-assert(total == 9440, total)
+assert(total == 9700, total)
 
 -- merge of neighbouring points: files untouched, counts match the reference greedy merge
 local function sumCounts(cat)
@@ -1944,18 +1944,18 @@ local function sumCounts(cat)
   return n
 end
 local rawHerbs, rawOres = sumCounts("herbs"), sumCounts("ores")
-assert(rawHerbs == 14642 and rawOres == 9440, rawHerbs .. "/" .. rawOres)
+assert(rawHerbs == 14748 and rawOres == 9700, rawHerbs .. "/" .. rawOres)
 HR.db.mergeDuplicates = true
-assert(sumCounts("herbs") == 10458 and sumCounts("ores") == 8834, sumCounts("herbs") .. "/" .. sumCounts("ores"))
+assert(sumCounts("herbs") == 10548 and sumCounts("ores") == 9082, sumCounts("herbs") .. "/" .. sumCounts("ores"))
 local rawCount = 0
 for _, items in pairs(HerbRoute_Data) do for _, pts in pairs(items) do rawCount = rawCount + #pts end end
-assert(rawCount == 14642, "the raw data must not change")
-SlashCmdList.HERBROUTE("merge"); assert(table.concat(printed, " "):find("10458 herbs, 8834 ores", 1, true), table.concat(printed, " "))
+assert(rawCount == 14748, "the raw data must not change")
+SlashCmdList.HERBROUTE("merge"); assert(table.concat(printed, " "):find("10548 herbs, 9082 ores", 1, true), table.concat(printed, " "))
 if HR.route then HR:StopRoute(true) end
 printed = {}; SlashCmdList.HERBROUTE("ores copper vein"); RunTimers()
 assert(HR.route and #HR.route.points == HR:CountPoints("Elwynn Forest", "Copper Vein", "ores") and #HR.route.points < #HerbRoute_OreData["Elwynn Forest"]["Copper Vein"], "the route must use the merged points")
 HR:StopRoute(true)
-SlashCmdList.HERBROUTE("merge off"); assert(sumCounts("herbs") == 14642)
+SlashCmdList.HERBROUTE("merge off"); assert(sumCounts("herbs") == 14748)
 HR.db.mergeDuplicates = nil
 
 local herbsBefore = HR.db.herbs
@@ -2018,7 +2018,7 @@ assert(rr.vstate[seen[marked]] and rr.vstate[seen[marked]].marker, "the verifica
 assert(next(rr.removed) == nil or true)
 local count = 0
 for _, items in pairs(HerbRoute_Data) do for _, pts in pairs(items) do count = count + #pts end end
-assert(count == 14642, "the database must not change")
+assert(count == 14748, "the database must not change")
 -- player not on the route's map: the current point stays the start and the target
 HR:StopRoute(true)
 printed = {}; SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
