@@ -1,6 +1,6 @@
 # Récapitulatif : choix de conception et tests à faire
 
-Synthèse de [FONCTIONNALITES.md](FONCTIONNALITES.md), [JOURNAL.md](JOURNAL.md) (décisions D1 à D46, risques R1 à R44) et [BESOINS.md](BESOINS.md) (besoins B1 à B33). En cas de divergence, ces trois fichiers font foi.
+Synthèse de [FONCTIONNALITES.md](FONCTIONNALITES.md), [JOURNAL.md](JOURNAL.md) (décisions D1 à D52, risques R1 à R51) et [BESOINS.md](BESOINS.md) (besoins B1 à B39). En cas de divergence, ces trois fichiers font foi.
 
 Rappel : **validé en jeu** : la lecture de la minimap (`/hr probe`, `blink world`, `watch`), la calibration herbes et minerais (F47), la projection des points sur la minimap (F46), la mesure de la zone de réponse d'un blip (F65, herbes), le tracé de la carte du monde (F11), les événements de cueillette (F68, en partie) et la fenêtre de stats (F72, en partie : durée, total, prix). **Le reste est testé hors jeu seulement.** « Hors jeu » = test par script ou faux environnement, déjà fait (`python3 -I tools/test_addon.py`).
 
@@ -27,7 +27,12 @@ Rappel : **validé en jeu** : la lecture de la minimap (`/hr probe`, `blink worl
 | F59 | Base de minerais GatherMate (8 920 points) | Catégorie à part `HerbRoute_OreData` (D18) | Données et routes | Voir F16 |
 | F69 | Case « messages dans le chat » | `/hr chat [on\|off]` : messages automatiques coupés, réponses aux commandes conservées (D38) | Oui | Case décochée : plus de message de départ ni d'avertissement |
 | F70 | Recherche de région par lettres | Champ dans la liste, lettres dans n'importe quel ordre, occurrences comptées (D39) | Règle de correspondance | Saisie de « SOS », touche Entrée, « No match » |
-| F72 | Fenêtre de stats (D43 à D46) | 210 × 210, `/hr stats` et bouton ; durée de la route, butin des cueillettes (messages de butin, repli par les sacs), or estimé avec prix d'Auctionator mémorisés sinon prix marchand ; une ligne par objet, 8 lignes visibles et barre déroulante | 40 objets : butin, prix, repli par les sacs | `/hr stats probe` (Auctionator, identifiants), liste complète après plusieurs cueillettes, Reset, position mémorisée |
+| F72 | Fenêtre de stats (D43 à D46, D52) | 262 × 354, 18 lignes, `/hr stats` ; sections « Gathering » et « Kills (mob loot) » (case activée par défaut), compteurs, prix d'Auctionator mémorisés sinon marchand, qualité lue dans le lien, `/hr stats debug` | Butin, prix, repli par les sacs, kills (40 objets) | `/hr stats probe`, `/hr stats debug` après un combat, case Kills, Reset, position mémorisée |
+| F73 | Client français (D47) | Table de 43 régions de mémoire, deux langues acceptées, accents ignorés, nom de minerai du client | Client simulé | `/hr debug` sur un client français (régions non résolues), `/hr ores <région>: <minerai>` ; régression `/hr ores copper` (R49) |
+| F74 | Vue Item (D48) | Plusieurs objets, régions classées par points, recherche | Classement, sélection, route | Rendu de la liste, recherche, Generate |
+| F75 | Menu View et vue Value (D49) | Prix × points, deux listes de 4 lignes | Prix, classement, vue | Rendu, défilement des deux listes, prix après un scan d'Auctionator |
+| F76 | Bouton Options (D50) | Masqué par défaut, largeur 380, chat désactivé par défaut avec migration | Visibilité des cadres, migration | Première ouverture sans lignes superposées, bouton Options, chat désactivé |
+| F77 | Données de zone Wowhead (D51) | Export console + fusion, fichiers séparés, `--only-region` | Outil sur faux export | Routes de Mount Hyjal (Marefoil, Hyjal Silphium, Heavy Thorium Vein), positions sur la minimap |
 
 ## 2. Sondes de diagnostic (`/hr probe`)
 | Réf. | Fonctionnalité | Choix de conception | État | Tests à faire en jeu |
@@ -85,7 +90,7 @@ La lecture par présence est validée en jeu (F34, F36, F38, F47) ; le reste du 
 | F33 | Recalcul complet de la route | Désactivé, remplacé par le simple retrait de points (D7) | Aucun |
 | F30 | Contournements de lecture | Devenu F36 | Voir F36 |
 | F40 | Routes multi-régions | Hors périmètre v1 | Aucun |
-| F41 | Interface en français, client non anglais | Hors périmètre ; hypothèse client anglais (R6) | `/hr debug` si la langue du client change |
+| F41 | Texte de l'add-on en français | Hors périmètre ; les noms de régions et de minerais pour un client français sont livrés (F73) | Aucun |
 | F42 | Aperçu du tracé dans la fenêtre | Hors périmètre (le tracé est sur la carte et la minimap) | Aucun |
 | F43 | Recalage de la base | Interdit par la contrainte D8 | Aucun |
 
@@ -96,5 +101,6 @@ La lecture par présence est validée en jeu (F34, F36, F38, F47) ; le reste du 
 4. Sondes : `/hr probe watch` (F38), puis `/hr probe minimap` avec tous les pistages désactivés (F20). Coller les rapports.
 5. Vérification par la minimap (bloc 3) : `/hr verify`, `/hr verify ahead`.
 6. Ajustement en route (bloc 3 bis) : skipper un point puis s'en approcher (F60), `/hr verify` pour les compteurs, croix rouges (F71), `/hr gather debug on` pendant une cueillette (F68).
-7. Stats : `/hr stats probe` (Auctionator, identifiants d'objets), puis `/hr stats` pendant une route (F72).
+7. Après un changement de build : `/hr verify` (« not calibrated ? »), puis `/hr verify calibrate` ou `calibrate ores` (R45).
+8. Stats : `/hr stats probe` (Auctionator, identifiants d'objets), puis `/hr stats` pendant une route (F72).
 8. Mémoire de récolte (F32) seulement si la vérification par la minimap ne suffit pas.

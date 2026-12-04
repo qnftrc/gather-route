@@ -12,8 +12,8 @@ Lecture : de gauche à droite, le parcours d'un joueur qui récolte ; de haut en
 | Tranche | Histoires |
 |---|---|
 | **Essentiel** | 🟦 Région détectée à ma position (F3) · 🟦 Région vers carte TomTom, surcharge `/hr setmap` (F2) · 🟦 Choix des herbes d'une région avec le nombre de points (F10) |
-| **Confort** | 🟦 Recherche de région par lettres dans la liste (F70) · 🟦 Choix herbes ou minerais, puis région, puis type (F16) · 🟦 Départ X/Y modifiable et « My position » (F10) · 🟦 Réglages mémorisés (F13) · 🟦 Commandes `/hr herbe`, `/hr ores …`, `/hr région: herbe` (F9) |
-| **Plus tard** | ⛔ Routes multi-régions (F40) · ⛔ Interface en français (F41) |
+| **Confort** | 🟦 Menu View : par région, par objet (plusieurs objets, régions classées par points, F74) ou par valeur (prix d'Auctionator, zones classées par valeur, F75) · 🟦 Noms de régions et de minerais pour un client français (F73) · 🟦 Recherche de région par lettres dans la liste (F70) · 🟦 Choix herbes ou minerais, puis région, puis type (F16) · 🟦 Départ X/Y modifiable et « My position » (F10) · 🟦 Réglages mémorisés (F13) · 🟦 Commandes `/hr herbe`, `/hr ores …`, `/hr région: herbe` (F9) |
+| **Plus tard** | ⛔ Routes multi-régions (F40) · ⛔ Texte de l'add-on en français (F41) |
 
 ### 2. Générer la route
 | Tranche | Histoires |
@@ -26,7 +26,7 @@ Lecture : de gauche à droite, le parcours d'un joueur qui récolte ; de haut en
 | Tranche | Histoires |
 |---|---|
 | **Essentiel** | 🟦 Mode Suivi : un waypoint à la fois, arrivée automatique (F6) · 🟦 Skip, Stop, retrait externe (F8) |
-| **Confort** | 🟦 Touches clavier et bouton Skip à l'écran (F53) · 🟦 Case pour couper les messages de l'add-on dans le chat, `/hr chat` (F69) · 🟦 Distance d'arrivée réglable (F10) · 🟦 Fenêtre de stats : durée de la route, butin des cueillettes, estimation en or avec les prix d'Auctionator mémorisés, `/hr stats` (F72) |
+| **Confort** | 🟦 Touches clavier et bouton Skip à l'écran (F53) · 🟦 Case pour couper les messages de l'add-on dans le chat, `/hr chat` (F69) · 🟦 Bouton Options, cases masquées par défaut, messages du chat désactivés par défaut (F76) · 🟦 Distance d'arrivée réglable (F10) · 🟦 Fenêtre de stats : durée, butin des cueillettes et des bêtes, estimation en or avec les prix d'Auctionator mémorisés, `/hr stats` (F72) |
 
 ### 4. Voir la route
 | Tranche | Histoires |
@@ -51,7 +51,7 @@ Lecture : de gauche à droite, le parcours d'un joueur qui récolte ; de haut en
 | Tranche | Histoires |
 |---|---|
 | **Essentiel** | 🟦 Base d'origine jamais modifiée, ajouts seulement (D8, D17) · 🟦 Minerais GatherMate, 8 920 points (F59) |
-| **Confort** | 🟦 Minerais Wowhead par export du navigateur, 520 points ajoutés (F51) · 🟦 Outils de fusion, de comparaison et de doublons (`tools/`, `docs/COMPARAISON_BASES.md`, `docs/DOUBLONS.md`) |
+| **Confort** | 🟦 Minerais Wowhead par export du navigateur, 520 points ajoutés (F51) · 🟦 Données de zone Wowhead : Mount Hyjal, +366 points (F77) · 🟦 Outils de fusion, de comparaison et de doublons (`tools/`, `docs/COMPARAISON_BASES.md`, `docs/DOUBLONS.md`) |
 | **Plus tard** | ⛔ Recalage de la base d'après les écarts mesurés (F43) |
 
 ### 8. Diagnostiquer
@@ -61,7 +61,7 @@ Archivée : voir [archives/STORY_MAP_DIAGNOSTIC.md](archives/STORY_MAP_DIAGNOSTI
 | Tranche | Contenu |
 |---|---|
 | **Validé en jeu** | Lecture et sondage par la minimap (F34, F36, F38), calibration herbes et minerais (F47), projection des points (F46), `/hr probe` (F20), diagnostic `/hr map`, tracé de la carte du monde (F11) |
-| **Livré, à tester en jeu** | Génération et suivi de route (F1 à F6, F8), fenêtre (F10), touches et bouton Skip (F53), tracé de la minimap (F12), vérification du point courant et en avance (F39, F49), retrait des minerais (F52), isolement du pistage (F21), `/hr reroute` (F55), `/hr revive` (F60), `/hr nearest` (F61), sondage par proximité (F62), positifs ambigus (F63), recontrôle à 110 yd (F66), sondes en combat (F67), cueillette (F68), messages (F69), recherche de région (F70), croix rouges (F71), fenêtre de stats (F72), `/hr merge` (F54), bases de minerais (F16, F51) |
+| **Livré, à tester en jeu** | Génération et suivi de route (F1 à F6, F8), fenêtre (F10), touches et bouton Skip (F53), tracé de la minimap (F12), vérification du point courant et en avance (F39, F49), retrait des minerais (F52), isolement du pistage (F21), `/hr reroute` (F55), `/hr revive` (F60), `/hr nearest` (F61), sondage par proximité (F62), positifs ambigus (F63), recontrôle à 110 yd (F66), sondes en combat (F67), cueillette (F68), messages (F69), recherche de région (F70), croix rouges (F71), fenêtre de stats (F72), client français (F73), vue Item (F74), menu View et vue Value (F75), bouton Options (F76), données de Mount Hyjal (F77), `/hr merge` (F54), bases de minerais (F16, F51) |
 | **Idées** | F25, F29, F31, F32, F33, F44 |
 | **Hors périmètre ou annulé** | F40, F41, F42, F43 · relief (B13) · F56, F57, F58 · F64 |
 

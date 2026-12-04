@@ -56,5 +56,13 @@ Le fichier obtenu s'importe avec `python3 -I tools/merge_skinning.py ... --loot-
 ## Prix d'Auctionator : read_auctionator.py
 `python3 -I tools/read_auctionator.py <Auctionator.lua> --out local [--names noms.json]` lit la base de prix d'un fichier `Auctionator.lua` de SavedVariables (chaîne CBOR par royaume, jour 0 = 2020-01-01, prix en cuivre) et écrit `auctionator_prices.json` (objets numériques : `m`, séries `l`, `h`, `a` par jour, prix marchand) et `auctionator_gear.json` (clés `gr:...`, dernier prix). `--names` donne les noms `{id: nom}`. `python3 -I tools/test_read_auctionator.py` le teste sur un faux fichier. Les sorties vont dans `local/`, non versionné.
 
+## Données d'une zone Wowhead : wowhead_export_zone.js et merge_wowhead_zone.py
+`tools/wowhead_export_zone.js` se colle dans la console du navigateur sur une page `wowhead.com/forever/...` (l'identifiant de zone est lu dans l'adresse, 616 pour Mount Hyjal). Il lit la liste d'objets de la zone, garde les herbes (type -3) et les gisements (type -4), lit `g_mapperData` de chacun et télécharge `wowhead_zone_<id>_mapperdata.json`.
+```bash
+python3 -I tools/merge_wowhead_zone.py wowhead_zone_616_mapperdata.json --only-region "Mount Hyjal"
+python3 -I tools/test_wowhead_zone.py
+```
+L'outil rattache chaque `uiMapId` à une région (Mount Hyjal, 2482, est intégré), écarte les doublons à moins de `--tol` % (0,5) de la base, et réécrit `HerbRoute/Data/HerbDataWowheadZones.lua` et `OreDataWowheadZones.lua` à partir des exports donnés : les redonner tous à chaque fois. `--only-region` garde seulement la zone demandée.
+
 ## Prérequis
 `pip install lupa` (Lua embarqué, version 5.5 ; WoW exécute du Lua 5.1), Python 3 et Node.js.

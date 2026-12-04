@@ -43,6 +43,12 @@ Le tracé actuel (carte du monde et minimap) montre **tous les emplacements poss
 | B31 | **Voir les points ambigus** : un point jugé ambigu (positif de la minimap peut-être dû à un voisin) est traité comme n'importe quel point rempli (le plus proche gagne) ; les spots ambigus en attente ou non résolus sont marqués d'une **croix rouge** sur la minimap et la carte du monde, sur la route par défaut | Demande du joueur (livré : F71, D40, D41) |
 | B32 | **Réinsertion toujours en tête** : un point qui répond est réinséré en tête de route avec un nouveau waypoint ; si un autre point rempli est plus proche de ma position, c'est lui qui prend la tête ; le reste de la route est recalculé à partir du point de tête | Demande du joueur (livré : F60, F61, D42) |
 | B33 | **Fenêtre de stats** : un cadre secondaire que j'affiche ou masque (`/hr stats`, bouton), avec la durée de ma route en direct, ce que j'ai récolté (uniquement ce qui provient d'une cueillette) et une estimation en or d'après la valeur des objets ; les prix de l'hôtel des ventes (Auctionator) des herbes et des minerais sont gardés en mémoire après un scan | Demande du joueur (livré : F72, D43 à D46) |
+| B34 | **Client français** : les noms de régions français sont reconnus, affichés et acceptés en saisie ; les noms de minerais du client sélectionnent leurs gisements ; les gisements restent en anglais dans les listes | Demande du joueur (livré : F73, D47) |
+| B35 | **Choisir par objet** : cocher plusieurs herbes ou minerais et obtenir les régions classées par nombre de points décroissant, avec une recherche par lettres dans la liste d'objets | Demande du joueur (livré : F74, D48) |
+| B36 | **Tri par rentabilité** : d'après le scan d'Auctionator, objets du plus cher au moins cher et zones classées par valeur, deux listes dans la même fenêtre (4 lignes chacune), menu View | Demande du joueur (livré : F75, D49) |
+| B37 | **Fenêtre plus courte** : un bouton Options qui cache ou montre les cases, à droite de « My position », fenêtre élargie à 380 ; messages du chat désactivés par défaut | Demande du joueur (livré : F76, D50) |
+| B38 | **Données de Mount Hyjal** : récupérer sur Wowhead Forever les herbes et gisements de la zone (Marefoil, Hyjal Silphium, Heavy Thorium Vein, et les points manquants des autres) ; Shen'dralas abandonnée | Demande du joueur (livré : F77, D51) |
+| B39 | **Fenêtre de stats comme celle de SkinRoute** : section « Kills (mob loot) » avec case activée par défaut, compteurs, taille de SkinRoute | Demande du joueur (livré : F72, D52) |
 
 ## 3. Faits établis
 - Les points jaunes du pistage sont dessinés par le moteur, pas par des cadres Lua : un add-on ne peut pas les parcourir. Selon un commentaire de la page [GatherMate2](https://www.wowace.com/projects/gathermate2?page=47), les add-ons ne peuvent pas les voir.
@@ -100,6 +106,10 @@ Sources : [docs/FOREVER-PROBE.md](https://github.com/Spotnick2/NodeRadar/blob/ma
 
 ### 3 undecies Minerais Wowhead (B14, livré)
 - Export du joueur (`wowhead_ores_mapperdata.json`) : 13 gisements, 12 avec positions (10 651 points rattachés), **520 points ajoutés** après écart des doublons à 0,5 % (10 071 déjà dans la base, 60 fusionnés entre eux). Détail par minerai dans [DONNEES_WOWHEAD_MINERAIS.md](DONNEES_WOWHEAD_MINERAIS.md). Fichier `Data/OreDataWowhead.lua`.
+
+### 3 quater Patchs de novembre 2026 et lecture de la minimap
+- Sources : [issue WoWUIBugs 894](https://github.com/Stanzilla/WoWUIBugs/issues/894) (build 70862, 7 novembre : `UpdateMouseoverAtPoint` ne trouve plus les points, volontaire, l'API sera retirée) et [README de NodeRadar](https://github.com/Spotnick2/NodeRadar) (70938, 12 novembre : texte des infobulles caché ; 71037, 21 novembre : noms de nœuds toujours secrets).
+- Constaté en jeu par le joueur sur le build 71037 : `GetMinimapMouseover` renvoie encore une infobulle d'une ligne dont le texte est secret quand le vrai curseur est sur un point ; la calibration de la méthode de sondage doit être refaite après chaque changement de build.
 
 ## 4. Conception envisagée
 
