@@ -537,12 +537,8 @@ local function setCategory(category)
         region = (current and hasData(current, category) and current) or HR:GetRegions(category)[1]
     end
     fillRegionPopup()
-    if ui.mode == "region" then
-        setRegion(region)
-    else
-        ui.region = region
-        applyMode()
-    end
+    ui.region = region
+    applyMode()
 end
 
 local function build()
@@ -813,6 +809,10 @@ end
 function HR:ToggleUI()
     if not ui then build() end
     ui:SetShown(not ui:IsShown())
+end
+
+function HR.UIFrame()
+    return ui
 end
 
 function HR:SetBrowseMode(mode)

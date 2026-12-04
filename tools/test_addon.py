@@ -29,7 +29,13 @@ print = function(...) printed[#printed+1] = table.concat({...}, " ") end
 local function widget()
   local w = {}
   return setmetatable(w, {
-    __index = function(t, k) local c = widget(); rawset(t, k, c); return c end,
+    __index = function(t, k)
+      if k == "SetShown" then return function(self, v) rawset(self, "_shown", v and true or false) end end
+      if k == "Show" then return function(self) rawset(self, "_shown", true) end end
+      if k == "Hide" then return function(self) rawset(self, "_shown", false) end end
+      if k == "IsShown" then return function(self) return rawget(self, "_shown") ~= false end end
+      local c = widget(); rawset(t, k, c); return c
+    end,
     __call = function(self) return self end,
     __add = function() return 1 end, __sub = function() return 1 end, __mul = function() return 1 end, __div = function() return 1 end,
   })
@@ -2061,6 +2067,26 @@ end
 ns2.db = {region = "Elwynn Forest", herbs = {}, ores = {}, category = "ores", mode = "follow", radius = 15, overrides = {}}
 ns2:ToggleUI()
 assert(ns2.db.category == "ores")
+-- first display: nothing of the other views or of the options is left over (frames only: the mock gives
+-- every font string of a parent the same object)
+local f = ns2.UIFrame()
+local function frames(list) local out = {} for _, w in ipairs(list) do if w ~= f.radiusText then out[#out + 1] = w end end return out end
+for _, w in ipairs({f.valSearch, f.valScroll1, f.valScroll2}) do
+  assert(w:IsShown() == false, "a value widget is visible in the region view")
+end
+assert(f.herbScroll:IsShown() == true and f.regionButton:IsShown() == true and f.noneButton:IsShown() == true)
+for _, w in ipairs(frames(f.optionWidgets)) do assert(w:IsShown() == false, "options are hidden by default") end
+ns2:SetBrowseMode("value")
+assert(f.valScroll1:IsShown() == true and f.valScroll2:IsShown() == true and f.valSearch:IsShown() == true)
+assert(f.herbScroll:IsShown() == false and f.regionButton:IsShown() == false)
+ns2:SetBrowseMode("item")
+assert(f.valScroll1:IsShown() == false and f.herbScroll:IsShown() == true and f.noneButton:IsShown() == false)
+ns2:SetBrowseMode("region")
+assert(f.noneButton:IsShown() == true and f.valScroll2:IsShown() == false and f.regionButton:IsShown() == true)
+ns2:SetOptionsShown(true)
+for _, w in ipairs(frames(f.optionWidgets)) do assert(w:IsShown() == true, "options shown on request") end
+ns2:SetOptionsShown(false)
+for _, w in ipairs(frames(f.optionWidgets)) do assert(w:IsShown() == false) end
 -- skip button and key binding functions
 ns2.db.skipButton = nil
 ns2:ToggleSkipButton(true); assert(ns2.db.skipButton.shown == true)
