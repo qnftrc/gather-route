@@ -129,10 +129,10 @@ function HR.GatherEvent(event, unit, castGUID, spellId)
     if a.kind == "cast" and event == "UNIT_SPELLCAST_CHANNEL_STOP" then return end
     active = nil
     HR.gatheringUntil = nil
-    if HR.StatsGatherEnd then HR.StatsGatherEnd() end
     local failed = event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED"
         or (a.kind == "cast" and event == "UNIT_SPELLCAST_STOP")
     if not failed and a.kind == "channel" and a.endsAt and GetTime() < a.endsAt - 0.4 then failed = true end
+    if HR.StatsGatherEnd then HR.StatsGatherEnd(not failed) end
     local note = "no node in range"
     if r and r.mode == "follow" and not failed and a.node then
         a.node.nextAt, a.node.nextOdo = 0, 0

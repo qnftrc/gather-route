@@ -1720,7 +1720,7 @@ do
   for _ in pairs(ids) do nitems = nitems + 1 end
   local lines = 0
   for _ in HR.StatsText().body:gmatch("x2") do lines = lines + 1 end
-  assert(lines == nitems and HR.StatsText().count == nitems, lines)
+  assert(lines == nitems and HR.StatsText().count >= nitems, lines)
   HR.GatherEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "guid", 2366)
   RunTimers()
   -- bag counts for each of them, one by one
@@ -1764,7 +1764,7 @@ do
   local reg, thorium
   for region, nodes in pairs(HerbRoute_OreData) do
     local list = {}
-    for node in pairs(nodes) do if node:find("Thorium", 1, true) then list[#list + 1] = node end end
+    for node in pairs(nodes) do if node:find("Thorium", 1, true) and HR.NodeItems()[node] then list[#list + 1] = node end end
     if #list >= 2 and not reg then reg, thorium = region, list end
   end
   assert(reg, "a region with two thorium nodes")
@@ -1909,6 +1909,87 @@ do
   HR.db.browseItems = {}
   HR.db.overrides = {}; HR:BuildMaps()
   io.write("VALUE VIEW OK\n")
+end
+
+-- 26. kills section: the loot of the creatures, counted apart from the gathering
+do
+  HR.db.statsWindow = {}
+  HR.db.prices = {}
+  local quality = {[11111] = 0, [22222] = 1, [33333] = 2, [44444] = 3}
+  local sell = {[11111] = 10, [22222] = 13, [33333] = 20, [44444] = 500}
+  GetItemInfo = function(id) return "Item " .. id, nil, quality[id], nil, nil, nil, nil, nil, nil, nil, sell[id] end
+  Auctionator = {API = {v1 = {GetAuctionPriceByItemID = function() end,
+    GetAuctionPriceByItemLink = function(_, link) if link:find("33333", 1, true) then return 5000 end end}}}
+  local guid = "Creature-0-1-1-1-1234-0000000001"
+  GetLootSourceInfo = function() return guid end
+  local function msg(id, name, color, n) return "You receive loot: |c" .. color .. "|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r" .. (n and ("x" .. n) or "") .. "." end
+  rg = gaSetup()
+  assert(HR.StatsText().duration:find("0 kills", 1, true), "the kills are shown by default: " .. HR.StatsText().duration)
+  HR.StatsLoot(msg(22222, "Linen Cloth", "ffffffff", 2))
+  assert(not HR.StatsText().names:find("Linen Cloth", 1, true), "no creature loot window, nothing counted")
+
+  HR.LootEvent("LOOT_OPENED")
+  HR.StatsMoney("You loot 2 Gold, 5 Silver, 7 Copper")
+  HR.StatsLoot(msg(11111, "Frayed Cloth", "ff9d9d9d", 3))
+  HR.StatsLoot(msg(22222, "Linen Cloth", "ffffffff", 2))
+  HR.StatsLoot(msg(33333, "Green Thing", "ff1eff00"))
+  HR.StatsLoot(msg(44444, "Blue Thing", "ff0070dd"))
+  HR.LootEvent("LOOT_CLOSED")
+  local t = HR.StatsText()
+  assert(t.names:find("Gold coins", 1, true) and t.names:find("Linen Cloth x2", 1, true) and t.names:find("Green Thing x1", 1, true), t.names)
+  assert(t.names:find("Gray items x3 (vendor)", 1, true) and not t.names:find("Frayed Cloth", 1, true), "gray items are one line")
+  assert(not t.names:find("Blue Thing", 1, true), "blue and better are not counted")
+  assert(t.names:find("Kills (mob loot)", 1, true) and t.names:find("Gathering", 1, true))
+  assert(t.duration:find("1 kills", 1, true), t.duration)
+  local want = 2 * 10000 + 5 * 100 + 7 + 3 * 10 + 2 * 13 + 5000
+  assert(HR.StatsTotal() == want, HR.StatsTotal() .. " vs " .. want)
+  HR.LootEvent("LOOT_OPENED"); HR.LootEvent("LOOT_CLOSED")
+  assert(HR.StatsText().duration:find("1 kills", 1, true), "the same corpse is one kill")
+  guid = "Creature-0-1-1-1-1234-0000000002"
+  HR.LootEvent("LOOT_OPENED"); HR.LootEvent("LOOT_CLOSED")
+  assert(HR.StatsText().duration:find("2 kills", 1, true), "another corpse is another kill")
+  Advance(5)
+  HR.StatsLoot(msg(22222, "Linen Cloth", "ffffffff", 2))
+  assert(HR.StatsText().names:find("Linen Cloth x2", 1, true), "after the grace period nothing more is counted")
+
+  guid = "GameObject-0-1-1-1-5555-0000000009"
+  HR.LootEvent("LOOT_OPENED")
+  HR.StatsLoot(msg(22222, "Linen Cloth", "ffffffff", 5))
+  HR.LootEvent("LOOT_CLOSED")
+  assert(HR.StatsText().names:find("Linen Cloth x2", 1, true) and not HR.StatsText().names:find("Linen Cloth x7", 1, true), "loot that does not come from a creature is not mob loot")
+
+  -- during a gathering, a gathering item is gathered and any other item is mob loot
+  guid = "Creature-0-1-1-1-1234-0000000003"
+  UnitChannelInfo = gaChannel
+  HR.GatherEvent("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 2366)
+  HR.LootEvent("LOOT_OPENED")
+  HR.StatsLoot("You receive loot: |cff1eff00|Hitem:8839::::::::60:::::|h[Blindweed]|h|rx2.")
+  HR.StatsLoot(msg(22222, "Linen Cloth", "ffffffff", 1))
+  UnitChannelInfo = noChannel
+  HR.GatherEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "guid", 2366)
+  HR.LootEvent("LOOT_CLOSED")
+  t = HR.StatsText()
+  assert(t.body:find("Blindweed x2", 1, true) and t.names:find("Linen Cloth x3", 1, true), t.names)
+  assert(t.duration:find("1 gathered", 1, true), "a successful gathering is counted: " .. t.duration)
+
+  go("stats debug")
+  assert(msgs():find("kill", 1, true) and msgs():find("gather", 1, true) and msgs():find("quality 3 not counted", 1, true), msgs())
+
+  -- the box: off, the kills disappear and do not count
+  local before = HR.StatsTotal()
+  HR.db.statsWindow.countLoot = false
+  t = HR.StatsText()
+  assert(not t.names:find("Kills", 1, true) and not t.duration:find("kills", 1, true), t.names)
+  assert(HR.StatsTotal() < before, "the mob loot leaves the total")
+  HR.LootEvent("LOOT_OPENED")
+  HR.StatsLoot(msg(22222, "Linen Cloth", "ffffffff", 9))
+  HR.db.statsWindow.countLoot = true
+  assert(HR.StatsText().names:find("Linen Cloth x3", 1, true), "nothing was counted while the box was off")
+  HR.StatsReset()
+  assert(HR.StatsText().duration:find("0 gathered, 0 kills", 1, true) and not HR.StatsText().names:find("Gold coins", 1, true))
+  gaTeardown()
+  Auctionator, GetItemInfo, GetLootSourceInfo = nil, nil, nil
+  io.write("KILLS SECTION OK\n")
 end
 
 -- 8. off, and commands

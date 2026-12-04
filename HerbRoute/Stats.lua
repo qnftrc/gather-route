@@ -3,8 +3,11 @@ local addonName, HR = ...
 local GRACE = 8       -- seconds after the end of a gathering during which loot still counts
 local GATHER_MAX = 30 -- safety: a gathering window never stays open longer than this
 local LINE_H = 13
-local VISIBLE = 8
-local NAME_W = 84
+local VISIBLE = 18
+local NAME_W = 150
+local ROW_W = 228
+local LOOT_GRACE = 2 -- seconds after a creature loot window closes during which its messages still count
+local GATHER_COLOR, KILL_COLOR = "|cffd9a066", "|cff7fcf7f"
 
 local ITEMS = {
     [2447] = "Peacebloom", [765] = "Silverleaf", [2449] = "Earthroot", [785] = "Mageroyal",
@@ -29,9 +32,24 @@ local OOZE = "Ooze Covered "
 
 local CALLER = "HerbRoute"
 local s          -- current statistics, nil before the first route
-local gather     -- window of the gathering in progress: {open = bool, until = time, snap = {id = count}}
+local gather     -- window of the gathering in progress: {open = bool, closeAt = time, snap = {id = count}}
+local lootWin    -- window of the creature loot in progress: {open = bool, creature = bool, closeAt = time}
 local ticking
 local win
+
+local function settings()
+    HR.db.statsWindow = HR.db.statsWindow or {}
+    return HR.db.statsWindow
+end
+
+local function countLoot()
+    return settings().countLoot ~= false
+end
+
+local function newSession(stoppedAt)
+    return {startedAt = GetTime(), items = {}, gathers = 0, stoppedAt = stoppedAt,
+        loot = {items = {}, copper = 0}, kills = 0, guids = {}}
+end
 
 local function isSecret(v)
     return issecretvalue and issecretvalue(v) or false
@@ -143,6 +161,26 @@ function HR.ItemPrice(id)
     return 0, nil
 end
 
+function HR.AuctionByLink(link)
+    local api = auctionator()
+    if not (api and api.GetAuctionPriceByItemLink and type(link) == "string") then return nil end
+    local ok, c = pcall(api.GetAuctionPriceByItemLink, CALLER, link)
+    if ok and type(c) == "number" and not isSecret(c) and c > 0 then return c end
+end
+
+-- The better of the Auctionator price and the vendor price; gray items are worth their vendor price only.
+function HR.LootPrice(id, linkPrice, quality)
+    local _, vendor = itemInfo(id)
+    if type(vendor) ~= "number" or isSecret(vendor) or vendor <= 0 then vendor = 0 end
+    local ah = 0
+    if (quality or 1) > 0 then
+        local m = HR.db and HR.db.prices and HR.db.prices[id]
+        ah = linkPrice or (m and m.c) or 0
+    end
+    local best = math.max(ah, vendor)
+    return best > 0 and best or nil
+end
+
 local ICON = "|TInterface\\MoneyFrame\\UI-%sIcon:14:14:2:0|t"
 
 function HR.Money(c)
@@ -167,7 +205,7 @@ function HR.StatsElapsed()
     return (s.stoppedAt or GetTime()) - s.startedAt
 end
 
-function HR.StatsTotal()
+local function gatherTotal()
     local total, unpriced = 0, 0
     if not s then return 0, 0 end
     for id, e in pairs(s.items) do
@@ -177,24 +215,44 @@ function HR.StatsTotal()
     return total, unpriced
 end
 
+local function lootTotal()
+    local total, unpriced = 0, 0
+    if not s then return 0, 0 end
+    total = s.loot.copper
+    for id, e in pairs(s.loot.items) do
+        local p = HR.LootPrice(id, e.ah, e.q)
+        if p and p > 0 then total = total + p * e.count else unpriced = unpriced + e.count end
+    end
+    return total, unpriced
+end
+
+function HR.StatsTotal()
+    local total, unpriced = gatherTotal()
+    if countLoot() then
+        local lt, lu = lootTotal()
+        total, unpriced = total + lt, unpriced + lu
+    end
+    return total, unpriced
+end
+
 function HR:StatsStart()
-    s = {startedAt = GetTime(), items = {}}
-    gather = nil
+    s = newSession()
+    gather, lootWin = nil, nil
     self:RefreshPrices()
     self:UpdateStats()
 end
 
 function HR:StatsStop()
     if s and not s.stoppedAt then s.stoppedAt = GetTime() end
-    gather = nil
+    gather, lootWin = nil, nil
     self:UpdateStats()
 end
 
 function HR.StatsReset()
     if not s then return end
     local live = not s.stoppedAt
-    s = {startedAt = GetTime(), items = {}, stoppedAt = (not live) and GetTime() or nil}
-    gather = nil
+    s = newSession((not live) and GetTime() or nil)
+    gather, lootWin = nil, nil
     HR:UpdateStats()
 end
 
@@ -262,7 +320,11 @@ function HR.StatsGatherStart()
     end)
 end
 
-function HR.StatsGatherEnd()
+function HR.StatsGatherEnd(success)
+    if success and s and not s.stoppedAt then
+        s.gathers = s.gathers + 1
+        HR:UpdateStats()
+    end
     local g = gather
     if not g or not g.open then return end
     g.open, g.closeAt = false, GetTime() + GRACE
@@ -281,10 +343,116 @@ local function selfPatterns()
     return list
 end
 
+local function lootWindowOpen()
+    return lootWin and lootWin.creature and (lootWin.open or GetTime() < lootWin.closeAt)
+end
+
+local function creatureSource()
+    if not GetLootSourceInfo then return true, nil end
+    local ok, guid = pcall(GetLootSourceInfo, 1)
+    if not ok or type(guid) ~= "string" or isSecret(guid) then return true, nil end
+    return guid:find("^Creature%-") ~= nil, guid
+end
+
+function HR.LootEvent(event)
+    if not s or s.stoppedAt then return end
+    if event == "LOOT_OPENED" then
+        local creature, guid = creatureSource()
+        lootWin = {open = true, creature = creature, closeAt = 0}
+        if creature and guid and not s.guids[guid] then
+            s.guids[guid] = true
+            s.kills = s.kills + 1
+        end
+        HR:UpdateStats()
+    elseif event == "LOOT_CLOSED" then
+        if lootWin then lootWin.open, lootWin.closeAt = false, GetTime() + LOOT_GRACE end
+        local g = gather
+        if g and g.seen and not g.open then closeWindow(g) end
+    end
+end
+
+local QUALITY_COLORS = {
+    ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5, ["e6cc80"] = 6, ["00ccff"] = 7,
+}
+
+local function linkQuality(link, id)
+    local color = type(link) == "string" and link:match("|cff(%x%x%x%x%x%x)")
+    if color and QUALITY_COLORS[color:lower()] ~= nil then return QUALITY_COLORS[color:lower()] end
+    if color then return 9 end
+    local token = type(link) == "string" and link:match("|cnIQ(%d+):")
+    if token then return tonumber(token) end
+    local byId = C_Item and C_Item.GetItemQualityByID
+    if byId then
+        local ok, q = pcall(byId, id)
+        if ok and type(q) == "number" and not isSecret(q) then return q end
+    end
+    if GetItemInfo then
+        local ok, _, _, q = pcall(GetItemInfo, id)
+        if ok and type(q) == "number" and not isSecret(q) then return q end
+    end
+end
+
+local debugLog = {}
+
+local function record(entry)
+    debugLog[#debugLog + 1] = entry
+    if #debugLog > 30 then table.remove(debugLog, 1) end
+end
+
+function HR.StatsDebug()
+    local out = {}
+    for i = math.max(1, #debugLog - 14), #debugLog do
+        local e = debugLog[i]
+        out[#out + 1] = ("%s -> id %s, quality %s, %s (%s)"):format(tostring(e.text), tostring(e.id), tostring(e.q), e.target, e.why)
+    end
+    if #out == 0 then out[1] = "No loot message seen yet in this session." end
+    return out
+end
+
+local function addKillItem(id, link, n, q)
+    if q == nil or q > 2 or not s or s.stoppedAt or not countLoot() then return false end
+    local e = s.loot.items[id]
+    if not e then
+        local name = type(link) == "string" and link:match("|h%[(.-)%]|h") or ("item " .. id)
+        e = {count = 0, name = name, q = q}
+        s.loot.items[id] = e
+    end
+    e.count = e.count + n
+    local ah = HR.AuctionByLink(link)
+    if ah then e.ah = ah end
+    return true
+end
+
+local function amountPattern(global, fallback)
+    local g = _G[global]
+    if type(g) ~= "string" then return fallback end
+    return (g:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"):gsub("%%d", "(%%d+)"))
+end
+
+function HR.StatsMoney(message)
+    if not s or s.stoppedAt or not countLoot() or not lootWindowOpen() then return end
+    if type(message) ~= "string" or isSecret(message) then return end
+    local you = _G.YOU_LOOT_MONEY
+    local mine
+    if type(you) == "string" then
+        mine = message:match("^" .. you:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"):gsub("%%s", "(.+)") .. "$") ~= nil
+    else
+        mine = message:find("^You loot") ~= nil
+    end
+    if not mine then return end
+    local gold = tonumber(message:match(amountPattern("GOLD_AMOUNT", "(%d+) Gold"))) or 0
+    local silver = tonumber(message:match(amountPattern("SILVER_AMOUNT", "(%d+) Silver"))) or 0
+    local copper = tonumber(message:match(amountPattern("COPPER_AMOUNT", "(%d+) Copper"))) or 0
+    s.loot.copper = s.loot.copper + gold * 10000 + silver * 100 + copper
+    HR:UpdateStats()
+end
+
 function HR.StatsLoot(message)
-    if not windowOpen() then return end
+    local gatherWin = windowOpen()
+    local lootOpen = lootWindowOpen()
+    if not gatherWin and not lootOpen then return end
     if type(message) ~= "string" or isSecret(message) then
-        gather.unreadable = true
+        if gatherWin then gather.unreadable = true end
         return
     end
     local mine
@@ -297,39 +465,92 @@ function HR.StatsLoot(message)
         end
     end
     if not mine then return end
-    local link = message:match("(|c%x+|Hitem:.-|h%[.-%]|h|r)") or message:match("(|Hitem:.-|h%[.-%]|h)")
+    local link = message:match("(|c%x+|Hitem:.-|h%[.-%]|h|r)") or message:match("(|cn[%w_]+:|Hitem:.-|h%[.-%]|h|r)") or message:match("(|Hitem:.-|h%[.-%]|h)")
     local id = link and tonumber(link:match("|Hitem:(%d+)"))
     if not id then
-        gather.unreadable = true
+        if gatherWin then gather.unreadable = true end
         return
     end
     local n = tonumber(message:match("|h|rx(%d+)") or message:match("|hx(%d+)")) or 1
-    add(id, link, n)
-    gather.seen = true
-    gather.counted[id] = (gather.counted[id] or 0) + n
+    local q = linkQuality(link, id)
+    local gatherItem = allItems()[id] ~= nil
+    local target, why
+    if lootOpen and countLoot() and not gatherItem then
+        target, why = "kill", "creature loot, not a gathering item"
+    elseif gatherWin then
+        target, why = "gather", "during a gathering"
+    else
+        target, why = "ignored", lootOpen and (countLoot() and "gathering item taken from a creature" or "loot counting off") or "no window"
+    end
+    if target == "gather" then
+        add(id, link, n)
+        gather.seen = true
+        gather.counted[id] = (gather.counted[id] or 0) + n
+    elseif target == "kill" and not addKillItem(id, link, n, q) then
+        target, why = "ignored", "quality " .. tostring(q) .. " not counted"
+    end
+    record({text = message:gsub("|c%x+", ""):gsub("|cn[%w_]+:", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""),
+        id = id, q = q, target = target, why = why})
     HR:UpdateStats()
 end
 
 local function lines()
-    local out, names, values = {}, {}, {}
-    if not s then
-        out[1] = "No route yet."
-        return out, 0, {"No route yet."}, {""}
+    local names, values, body = {}, {}, {}
+    if not s then return {"No route yet."}, 0, {"No route yet."}, {""} end
+    local function row(name, value)
+        names[#names + 1] = name
+        values[#values + 1] = value or ""
     end
+    row(GATHER_COLOR .. "Gathering|r", GATHER_COLOR .. HR.Money((gatherTotal())) .. "|r")
     local list = {}
     for id, e in pairs(s.items) do
         local p, src = HR.ItemPrice(id)
         list[#list + 1] = {id = id, e = e, p = p, src = src, v = p * e.count}
     end
     table.sort(list, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.e.name < b.e.name end)
-    for i, it in ipairs(list) do
-        out[#out + 1] = ("%s x%d  %s%s"):format(it.e.name, it.e.count,
-            it.src and HR.Money(it.v) or "no price", it.src == "vendor" and " (vendor)" or "")
-        names[#names + 1] = ("%s x%d"):format(it.e.name, it.e.count)
-        values[#values + 1] = (it.src and HR.Money(it.v) or "no price") .. (it.src == "vendor" and "*" or "")
+    for _, it in ipairs(list) do
+        local value = it.src and HR.Money(it.v) or "no price"
+        body[#body + 1] = ("%s x%d  %s%s"):format(it.e.name, it.e.count, value, it.src == "vendor" and " (vendor)" or "")
+        row(("%s x%d"):format(it.e.name, it.e.count), value .. (it.src == "vendor" and "*" or ""))
     end
-    if #list == 0 then out[1] = "Nothing gathered yet." names[1], values[1] = out[1], "" end
-    return out, #list, names, values
+    if #list == 0 then
+        body[1] = "Nothing gathered yet."
+        row(body[1])
+    end
+
+    if countLoot() then
+        row("")
+        row(KILL_COLOR .. "Kills (mob loot)|r", KILL_COLOR .. HR.Money((lootTotal())) .. "|r")
+        local shown = 0
+        if s.loot.copper > 0 then
+            row("Gold coins", HR.Money(s.loot.copper))
+            shown = shown + 1
+        end
+        local rows, gray = {}, {count = 0, value = 0}
+        for id, e in pairs(s.loot.items) do
+            local p = HR.LootPrice(id, e.ah, e.q)
+            if e.q == 0 then
+                gray.count = gray.count + e.count
+                if p then gray.value = gray.value + p * e.count end
+            else
+                rows[#rows + 1] = {e = e, p = p, v = (p or 0) * e.count}
+            end
+        end
+        table.sort(rows, function(a, b)
+            if a.v ~= b.v then return a.v > b.v end
+            return a.e.name < b.e.name
+        end)
+        for _, r in ipairs(rows) do
+            row(("%s x%d"):format(r.e.name, r.e.count), r.p and HR.Money(r.v) or "no price")
+            shown = shown + 1
+        end
+        if gray.count > 0 then
+            row(("Gray items x%d (vendor)"):format(gray.count), gray.value > 0 and (HR.Money(gray.value) .. "*") or "no price")
+            shown = shown + 1
+        end
+        if shown == 0 then row("Nothing looted yet.") end
+    end
+    return body, #list, names, values
 end
 
 function HR.StatsText()
@@ -337,25 +558,22 @@ function HR.StatsText()
     local total, unpriced = HR.StatsTotal()
     local el = HR.StatsElapsed()
     local perHour = el >= 60 and HR.Money(total / el * 3600) .. "/h" or "..."
+    local duration = ("Route time: %s%s, %d gathered"):format(clock(el), s and s.stoppedAt and " (stopped)" or "", s and s.gathers or 0)
+    if countLoot() then duration = duration .. (", %d kills"):format(s and s.kills or 0) end
     return {
-        duration = "Route time: " .. clock(el) .. (s and s.stoppedAt and " (stopped)" or ""),
+        duration = duration,
         body = table.concat(body, "\n"),
         names = table.concat(names, "\n"),
         values = table.concat(values, "\n"),
         total = "Total: " .. HR.Money(total) .. (unpriced > 0 and (" (" .. unpriced .. " unpriced)") or ""),
         perHour = "Per hour: " .. perHour,
-        count = math.max(1, #body),
+        count = math.max(1, #names),
     }
-end
-
-local function settings()
-    HR.db.statsWindow = HR.db.statsWindow or {}
-    return HR.db.statsWindow
 end
 
 local function build()
     win = CreateFrame("Frame", "HerbRouteStatsFrame", UIParent, "BasicFrameTemplateWithInset")
-    win:SetSize(210, 210)
+    win:SetSize(262, 50 + LINE_H * VISIBLE + 70)
     win:SetFrameStrata("MEDIUM")
     win:SetClampedToScreen(true)
     win:SetMovable(true)
@@ -376,20 +594,31 @@ local function build()
     win.duration:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -31)
     local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     b:SetSize(44, 17)
-    b:SetPoint("TOPRIGHT", win, "TOPRIGHT", -10, -28)
+    b:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -10, 10)
     b:SetText("Reset")
     b:SetScript("OnClick", function() HR.StatsReset() end)
+    win.resetButton = b
     win.scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
     win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -50)
-    win.scroll:SetSize(166, LINE_H * VISIBLE)
+    win.scroll:SetSize(ROW_W, LINE_H * VISIBLE)
     win.child = CreateFrame("Frame", nil, win.scroll)
-    win.child:SetSize(166, LINE_H * VISIBLE)
+    win.child:SetSize(ROW_W, LINE_H * VISIBLE)
     win.scroll:SetScrollChild(win.child)
     win.rows = {}
     win.total = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    win.total:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 8)
+    win.lootCheck = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
+    win.lootCheck:SetSize(20, 20)
+    win.lootCheck:SetPoint("TOPLEFT", win, "TOPLEFT", 6, -50 - LINE_H * VISIBLE - 4)
+    win.lootCheck.text = win.lootCheck:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    win.lootCheck.text:SetPoint("LEFT", win.lootCheck, "RIGHT", 2, 1)
+    win.lootCheck.text:SetText("Count mob loot (gray, white, green)")
+    win.lootCheck:SetScript("OnClick", function(self)
+        settings().countLoot = self:GetChecked() and true or false
+        HR:UpdateStats()
+    end)
+    win.total:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 28)
     win.perHour = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    win.perHour:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 26)
+    win.perHour:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 44)
 end
 
 local function tick()
@@ -406,6 +635,7 @@ end
 function HR:UpdateStats()
     if not win or not settings().shown then return end
     local t = HR.StatsText()
+    win.lootCheck:SetChecked(countLoot())
     win.duration:SetText(t.duration)
     win.total:SetText(t.total)
     win.perHour:SetText(t.perHour)
@@ -485,8 +715,14 @@ function HR:InitStats()
     local f = CreateFrame("Frame")
     f:RegisterEvent("CHAT_MSG_LOOT")
     f:RegisterEvent("AUCTION_HOUSE_CLOSED")
+    pcall(f.RegisterEvent, f, "CHAT_MSG_MONEY")
+    pcall(f.RegisterEvent, f, "LOOT_OPENED")
+    pcall(f.RegisterEvent, f, "LOOT_CLOSED")
     f:SetScript("OnEvent", function(_, event, message)
-        if event == "CHAT_MSG_LOOT" then HR.StatsLoot(message) else HR:RefreshPrices() end
+        if event == "CHAT_MSG_LOOT" then HR.StatsLoot(message)
+        elseif event == "CHAT_MSG_MONEY" then HR.StatsMoney(message)
+        elseif event == "LOOT_OPENED" or event == "LOOT_CLOSED" then HR.LootEvent(event)
+        else HR:RefreshPrices() end
     end)
     local api = auctionator()
     if api and api.RegisterForDBUpdate then
