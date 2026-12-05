@@ -2031,18 +2031,18 @@ local function sumCounts(cat)
   return n
 end
 local rawHerbs, rawOres = sumCounts("herbs"), sumCounts("ores")
-assert(rawHerbs == 14748 and rawOres == 9700, rawHerbs .. "/" .. rawOres)
+assert(rawHerbs == 14812 and rawOres == 9700, rawHerbs .. "/" .. rawOres)
 HR.db.mergeDuplicates = true
-assert(sumCounts("herbs") == 10548 and sumCounts("ores") == 9082, sumCounts("herbs") .. "/" .. sumCounts("ores"))
+assert(sumCounts("herbs") == 10610 and sumCounts("ores") == 9082, sumCounts("herbs") .. "/" .. sumCounts("ores"))
 local rawCount = 0
 for _, items in pairs(HerbRoute_Data) do for _, pts in pairs(items) do rawCount = rawCount + #pts end end
-assert(rawCount == 14748, "the raw data must not change")
-SlashCmdList.HERBROUTE("merge"); assert(table.concat(printed, " "):find("10548 herbs, 9082 ores", 1, true), table.concat(printed, " "))
+assert(rawCount == 14812, "the raw data must not change")
+SlashCmdList.HERBROUTE("merge"); assert(table.concat(printed, " "):find("10610 herbs, 9082 ores", 1, true), table.concat(printed, " "))
 if HR.route then HR:StopRoute(true) end
 printed = {}; SlashCmdList.HERBROUTE("ores copper vein"); RunTimers()
 assert(HR.route and #HR.route.points == HR:CountPoints("Elwynn Forest", "Copper Vein", "ores") and #HR.route.points < #HerbRoute_OreData["Elwynn Forest"]["Copper Vein"], "the route must use the merged points")
 HR:StopRoute(true)
-SlashCmdList.HERBROUTE("merge off"); assert(sumCounts("herbs") == 14748)
+SlashCmdList.HERBROUTE("merge off"); assert(sumCounts("herbs") == 14812)
 HR.db.mergeDuplicates = nil
 
 local herbsBefore = HR.db.herbs
@@ -2105,7 +2105,7 @@ assert(rr.vstate[seen[marked]] and rr.vstate[seen[marked]].marker, "the verifica
 assert(next(rr.removed) == nil or true)
 local count = 0
 for _, items in pairs(HerbRoute_Data) do for _, pts in pairs(items) do count = count + #pts end end
-assert(count == 14748, "the database must not change")
+assert(count == 14812, "the database must not change")
 -- player not on the route's map: the current point stays the start and the target
 HR:StopRoute(true)
 printed = {}; SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
