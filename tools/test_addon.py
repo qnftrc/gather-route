@@ -1613,13 +1613,13 @@ HR.db.prices[77001] = nil
 HR:RefreshPrices()
 assert(HR.db.prices[77001] and HR.db.prices[77001].c == 9000, "a seen item is read again with the others")
 go("stats probe"); assert(msgs():find("Blindweed (8839) price from Auctionator: 50" .. ico("Silver"), 1, true), msgs()); assert(msgs():find("price function present", 1, true), msgs())
-local noItem = {["Demonsage"] = true, ["Marefoil"] = true, ["Hyjal Silphium"] = true, ["Heavy Thorium Vein"] = true}
+local noItem = {}
 local ni, nmiss = HR.NodeItems(), {}
 for node, id in pairs(ni) do if not id and node ~= "TestNb" then nmiss[#nmiss + 1] = node end end
 for _, node in ipairs(nmiss) do assert(noItem[node], "unexpected node without an item: " .. node) end
-assert(#nmiss >= 1, "Demonsage has no item yet")
 assert(ni["Ooze Covered Rich Thorium Vein"] == 10620 and ni["Lesser Bloodstone Deposit"] == 4278 and ni["Peacebloom"] == 2447)
-assert(msgs():find("missing: Demonsage", 1, true) or msgs():find("missing: Demonsage, TestNb", 1, true) or msgs():find("Demonsage", 1, true), msgs())
+assert(ni["Demonsage"] == 248821 and ni["Marefoil"] == 248823 and ni["Hyjal Silphium"] == 274979 and ni["Heavy Thorium Vein"] == 248815, "the herbs and the vein of Mount Hyjal have their items")
+assert(msgs():find("with a known item", 1, true), msgs())
 go("stats"); assert(HR.db.statsWindow.shown == true, tostring(HR.db.statsWindow.shown))
 go("stats"); assert(HR.db.statsWindow.shown == false)
 go("stats reset"); assert(HR.StatsText().body:find("Nothing gathered yet", 1, true))
@@ -1703,7 +1703,7 @@ do
     end
   end
   assert(cnt >= 40, cnt)
-  assert(ni["Demonsage"] == DEMON, "Demonsage must be learned by name")
+  assert(ni["Demonsage"] == 248821, "Demonsage has its item in the table")
   local ids = {}
   for node, id in pairs(ni) do if node ~= "TestNb" and id then ids[id] = node end end
   go("stats reset")

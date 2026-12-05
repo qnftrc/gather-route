@@ -20,6 +20,7 @@ local ITEMS = {
     [2770] = "Copper Ore", [2771] = "Tin Ore", [2772] = "Iron Ore", [2775] = "Silver Ore",
     [2776] = "Gold Ore", [3858] = "Mithril Ore", [7911] = "Truesilver Ore", [10620] = "Thorium Ore",
     [11370] = "Dark Iron Ore", [3340] = "Incendicite Ore", [4278] = "Lesser Bloodstone Ore",
+    [248821] = "Demonsage", [248823] = "Marefoil", [274979] = "Hyjal Silphium", [248815] = "Heavy Thorium Ore",
 }
 
 local NODE_ITEM = {
@@ -27,6 +28,7 @@ local NODE_ITEM = {
     ["Gold Vein"] = 2776, ["Mithril Deposit"] = 3858, ["Truesilver Deposit"] = 7911,
     ["Thorium Vein"] = 10620, ["Small Thorium Vein"] = 10620, ["Rich Thorium Vein"] = 10620, ["Dark Iron Deposit"] = 11370,
     ["Incendicite Mineral Vein"] = 3340, ["Lesser Bloodstone Deposit"] = 4278,
+    ["Heavy Thorium Vein"] = 248815,
 }
 local OOZE = "Ooze Covered "
 
