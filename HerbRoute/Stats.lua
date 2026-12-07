@@ -239,13 +239,30 @@ end
 
 function HR:StatsStart()
     s = newSession()
+    s.region, s.category = self.route and self.route.region, self.route and self.route.category
     gather, lootWin = nil, nil
     self:RefreshPrices()
     self:UpdateStats()
 end
 
+function HR.StatsSnapshot()
+    if not s or not s.region then return nil end
+    local list = {}
+    for id, e in pairs(s.items) do
+        list[#list + 1] = {name = e.name, count = e.count, v = HR.ItemPrice(id) * e.count}
+    end
+    table.sort(list, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.name < b.name end)
+    local top = {}
+    for i = 1, math.min(3, #list) do top[i] = {name = list[i].name, count = list[i].count} end
+    return {at = time(), region = s.region, category = s.category or "herbs", duration = HR.StatsElapsed(),
+        gather = (gatherTotal()), kills = (lootTotal()), items = top}
+end
+
 function HR:StatsStop()
-    if s and not s.stoppedAt then s.stoppedAt = GetTime() end
+    if s and not s.stoppedAt then
+        s.stoppedAt = GetTime()
+        if self.SessionsSave then self:SessionsSave(HR.StatsSnapshot()) end
+    end
     gather, lootWin = nil, nil
     self:UpdateStats()
 end
@@ -253,9 +270,45 @@ end
 function HR.StatsReset()
     if not s then return end
     local live = not s.stoppedAt
+    local region, category = s.region, s.category
     s = newSession((not live) and GetTime() or nil)
+    s.region, s.category = region, category
     gather, lootWin = nil, nil
     HR:UpdateStats()
+end
+
+local pendingSnapshot
+
+StaticPopupDialogs = StaticPopupDialogs or {}
+StaticPopupDialogs["HERBROUTE_SAVE_SESSION"] = {
+    text = "Save this session?",
+    button1 = YES or "Yes",
+    button2 = NO or "No",
+    OnAccept = function()
+        if pendingSnapshot then HR:SessionsSave(pendingSnapshot) end
+        pendingSnapshot = nil
+        HR.StatsReset()
+    end,
+    OnCancel = function()
+        pendingSnapshot = nil
+        HR.StatsReset()
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = false,
+}
+
+-- A running route long enough to be a session asks first; returns true when the stats were reset at once.
+function HR.StatsResetAsk()
+    if not s then return true end
+    local snap = (not s.stoppedAt) and HR.StatsSnapshot()
+    if snap and HR.SessionEligible and HR.SessionEligible(snap) and StaticPopup_Show then
+        pendingSnapshot = snap
+        StaticPopup_Show("HERBROUTE_SAVE_SESSION")
+        return false
+    end
+    HR.StatsReset()
+    return true
 end
 
 local function add(id, link, n)
@@ -598,7 +651,7 @@ local function build()
     b:SetSize(44, 17)
     b:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -10, 10)
     b:SetText("Reset")
-    b:SetScript("OnClick", function() HR.StatsReset() end)
+    b:SetScript("OnClick", function() HR.StatsResetAsk() end)
     win.resetButton = b
     win.scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
     win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -50)

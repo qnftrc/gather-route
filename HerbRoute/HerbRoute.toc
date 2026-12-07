@@ -23,4 +23,5 @@ Probe.lua
 Verify.lua
 Gather.lua
 Stats.lua
+Sessions.lua
 UI.lua

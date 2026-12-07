@@ -67,7 +67,7 @@ function WP() return waypoints end
 function Fire(uid) uid.callbacks.distance[15]("distance", uid, 15, 5, 20) end
 
 local ns = {}
-for _, f in ipairs({"Data/HerbData","Data/HerbDataGatherMate","Data/HerbDataWowheadZones","Data/OreDataGatherMate","Data/OreDataWowhead","Data/OreDataWowheadZones","Core","Locale","Tracking","Resolver","MinimapUtil","RouteMath","Runner","Overlay","Probe","Verify","Gather","Stats","UI"}) do
+for _, f in ipairs({"Data/HerbData","Data/HerbDataGatherMate","Data/HerbDataWowheadZones","Data/OreDataGatherMate","Data/OreDataWowhead","Data/OreDataWowheadZones","Core","Locale","Tracking","Resolver","MinimapUtil","RouteMath","Runner","Overlay","Probe","Verify","Gather","Stats","Sessions","UI"}) do
   local fh = assert(io.open("HerbRoute/"..f..".lua")); local src = fh:read("a"); fh:close()
   assert(load(src, f))("HerbRoute", ns)
 end
@@ -2047,6 +2047,80 @@ io.write("VERIFY TESTS OK\n")
 ''')
 
 lua.execute(r'''
+-- 28. sessions: kept from 10 minutes, 7 days, confirmation at Reset, averages, zone sent to the main window
+do
+  HR.db.sessions = {}; HR.db.statsWindow = {}; HR.db.sessionsWindow = {}
+  playerMap = 37
+  local popup
+  StaticPopup_Show = function(name) popup = name end
+  local function loot() HR.LootEvent("LOOT_OPENED"); HR.StatsMoney("You loot 5 Gold"); HR.LootEvent("LOOT_CLOSED") end
+
+  SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
+  assert(HR.route)
+  loot(); Advance(300); HR:StopRoute(true)
+  assert(#HR.db.sessions == 0, "a route under 10 minutes is not kept")
+
+  SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
+  Advance(1200); HR:StopRoute(true)
+  assert(#HR.db.sessions == 0, "a route without gold is not kept")
+
+  SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
+  loot(); Advance(1200)
+  assert(HR.StatsResetAsk() == false and popup == "HERBROUTE_SAVE_SESSION", "Reset of a long session asks")
+  StaticPopupDialogs.HERBROUTE_SAVE_SESSION.OnAccept()
+  assert(#HR.db.sessions == 1, "Yes keeps the session")
+  local e = HR.db.sessions[1]
+  assert(e.region == "Elwynn Forest" and e.category == "herbs" and e.duration >= 1200 and e.duration < 1400 and e.kills == 50000 and e.gather == 0, e.region .. " " .. e.duration .. " " .. e.kills)
+  assert(HR.StatsElapsed() == 0, "the stats restarted")
+
+  loot(); Advance(700); popup = nil
+  assert(HR.StatsResetAsk() == false and popup)
+  StaticPopupDialogs.HERBROUTE_SAVE_SESSION.OnCancel()
+  assert(#HR.db.sessions == 1, "No discards the session")
+
+  loot(); Advance(650); HR:StopRoute(true)
+  assert(#HR.db.sessions == 2 and HR.db.sessions[2].duration >= 650, "Stop keeps the session")
+  popup = nil
+  assert(HR.StatsResetAsk() == true and popup == nil, "a stopped session resets without asking")
+
+  local now = time()
+  local function s(region, cat, at, dur, g, k) return {at = at, region = region, category = cat, duration = dur, gather = g, kills = k, items = {}} end
+  HR.db.sessions = {
+    s("Ashenvale", "herbs", now - 5000, 600, 10000, 0),
+    s("Ashenvale", "herbs", now - 3000, 1800, 30000, 10000),
+    s("Badlands", "ores", now - 2000, 1200, 20000, 0),
+    s("Desolace", "herbs", now - 8 * 86400, 900, 99999, 0),
+  }
+  local list = HR.SessionsList()
+  assert(#list == 3 and #HR.db.sessions == 3, "sessions of more than 7 days are dropped")
+  assert(list[1].region == "Badlands" and list[3].at < list[2].at, "newest first")
+  assert(#HR.SessionsList("herbs") == 2 and #HR.SessionsList("ores") == 1)
+  local avg = HR.SessionsAverage()
+  assert(#avg == 2 and avg[1].region == "Ashenvale" and avg[1].n == 2 and avg[1].avg == 1200, "count and mean duration")
+  assert(math.abs(avg[1].perHour - 50000 / 2400 * 3600) < 1e-6, "gold per hour is total gold over total time")
+  assert(avg[2].region == "Badlands" and avg[2].n == 1 and avg[2].category == "ores" and math.abs(avg[2].perHour - 60000) < 1e-6)
+  assert(#HR.SessionsAverage("ores") == 1 and HR.SessionsAverage("ores")[1].region == "Badlands")
+  assert(#HR.SessionsAverage("herbs") == 1)
+
+  assert(HR.SessionEligible({duration = 600, gather = 1, kills = 0}) and not HR.SessionEligible({duration = 599, gather = 1, kills = 0}))
+  HR.db.sessionsWindow = {view = "average", filter = "herbs"}
+  HR:InitSessions(); HR:ToggleSessions(true)
+  assert(HR.SessionsWin() and HR.db.sessionsWindow.shown == true)
+  HR:ToggleSessions(false); assert(HR.db.sessionsWindow.shown == false)
+  HR:ToggleSessions(); assert(HR.db.sessionsWindow.shown == true)
+  SlashCmdList.HERBROUTE("sessions"); assert(HR.db.sessionsWindow.shown == false)
+
+  assert(HR:UseZone("Nowhere", "herbs") == false)
+  assert(HR:UseZone("Ashenvale", "herbs") == true)
+  local f = HR.UIFrame()
+  assert(f.region == "Ashenvale" and f.category == "herbs" and HR.db.browse == "region" and HR.db.category == "herbs")
+  StaticPopup_Show = nil
+  HR.db.sessions = {}
+  io.write("SESSIONS OK\n")
+end
+''')
+
+lua.execute(r'''
 -- ores: category choice, data, tracking of the category, UI smoke test
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 local function msgs() return table.concat(printed, "\n") end
@@ -2195,7 +2269,7 @@ assert(list() == "Find Herbs,Flight Master", "the player's own configuration com
 -- the window opens on the saved category without error
 HR.db.category = "ores"
 local ns2 = {}
-for _, f in ipairs({"Core","Locale","Tracking","Resolver","MinimapUtil","RouteMath","Runner","Overlay","Probe","Verify","Gather","Stats","UI"}) do
+for _, f in ipairs({"Core","Locale","Tracking","Resolver","MinimapUtil","RouteMath","Runner","Overlay","Probe","Verify","Gather","Stats","Sessions","UI"}) do
   local fh = assert(io.open("HerbRoute/"..f..".lua")); local src = fh:read("a"); fh:close()
   assert(load(src, f))("HerbRoute", ns2)
 end

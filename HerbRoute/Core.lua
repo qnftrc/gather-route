@@ -27,6 +27,8 @@ local defaults = {
     skipButton = {shown = false},
     prices = {},
     statsWindow = {},
+    sessions = {},
+    sessionsWindow = {},
     overrides = {},
 }
 
@@ -139,6 +141,7 @@ local function usage()
     HR:Print("/hr ores <ore>[, <ore>] or /hr ores <region>: <ore>[, <ore>] - same for ores (or 'all')")
     HR:Print("/hr chat [on|off] - show or hide the messages HerbRoute writes by itself (replies to commands and diagnostics are always shown)")
     HR:Print("/hr stats [reset|probe|debug] - show or hide the stats window: route time, what you gathered, mob loot, gold estimate (Auctionator prices are remembered); debug lists how the last loot messages were classified")
+    HR:Print("/hr sessions - show or hide the sessions window: routes of 10 minutes or more kept for 7 days, with the number of sessions, the mean duration and the gold per hour of each zone")
     HR:Print("/hr gather [debug on|off] - a gathering starts: every point that may have respawned is probed again, during the channel (debug prints the spell events)")
     HR:Print("/hr ambiguity [on|off|marks on|marks off] - tell apart a positive read that comes from a neighbouring point; the spots still in doubt are marked in red on the map and the minimap (both on by default)")
     HR:Print("/hr nearest [on|off] - the filled point nearest to you becomes the target, the route is recomputed on arrival (on by default)")
@@ -177,10 +180,12 @@ local function handleSlash(msg)
         HR:Print("HerbRoute messages in the chat: " .. (HR.db.chat == false and "off" or "on") .. " (/hr chat on|off, or the box of the window). Replies to commands and diagnostics are always shown.")
     elseif cmd == "stats" then
         local arg = rest:lower()
-        if arg == "reset" then HR.StatsReset() HR:Print("Stats reset.")
+        if arg == "reset" then if HR.StatsResetAsk() then HR:Print("Stats reset.") end
         elseif arg == "probe" then HR:StatsProbe()
         elseif arg == "debug" then for _, l in ipairs(HR.StatsDebug()) do HR:Say(l) end
         else HR:ToggleStats() end
+    elseif cmd == "sessions" then
+        HR:ToggleSessions()
     elseif cmd == "gather" then
         local arg = rest:lower()
         local val = arg:match("^debug%s+(%a+)$")
@@ -342,4 +347,5 @@ function HR:OnLoaded()
     self:InitSkipButton()
     self:InitGather()
     self:InitStats()
+    self:InitSessions()
 end

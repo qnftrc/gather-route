@@ -707,6 +707,7 @@ local function build()
         HR:GenerateRoute(ui.region, herbs, start, ui.category)
     end
     button(ui, "Stats", 60, "TOPRIGHT", -34, -3, function() HR:ToggleStats() end)
+    button(ui, "Sessions", 70, "TOPRIGHT", -98, -3, function() HR:ToggleSessions() end)
     ui.skip = button(ui, "Skip", 100, "BOTTOM", 0, 40, function() HR:SkipPoint() end)
     ui.stop = button(ui, "Stop", 100, "BOTTOMRIGHT", -16, 40, function() HR:StopRoute() end)
 
@@ -809,6 +810,17 @@ end
 function HR:ToggleUI()
     if not ui then build() end
     ui:SetShown(not ui:IsShown())
+end
+
+function HR:UseZone(region, category)
+    if not ui then build() end
+    if not (HR.categories[category] and hasData(region, category)) then return false end
+    ui.mode, HR.db.browse = "region", "region"
+    ui.region = region
+    setCategory(category)
+    setRegion(region)
+    ui:Show()
+    return true
 end
 
 function HR.UIFrame()
