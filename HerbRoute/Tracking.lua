@@ -59,7 +59,6 @@ end
 
 function HR:IsolateTracking(category)
     if not self.db.isolateTracking then return end
-    if self.db.trackingSnapshot then return end
     if not api() then return end
     if inCombat() then
         self.pendingTracking = "isolate"
@@ -77,11 +76,14 @@ function HR:IsolateTracking(category)
         return
     end
 
-    local snapshot = {}
-    for _, t in ipairs(items) do
-        if t.active then snapshot[#snapshot + 1] = {name = t.name, spellID = t.spellID} end
+    local fresh = not self.db.trackingSnapshot
+    if fresh then
+        local snapshot = {}
+        for _, t in ipairs(items) do
+            if t.active then snapshot[#snapshot + 1] = {name = t.name, spellID = t.spellID} end
+        end
+        self.db.trackingSnapshot = snapshot
     end
-    self.db.trackingSnapshot = snapshot
 
     local switched = 0
     for _, t in ipairs(items) do
@@ -90,8 +92,11 @@ function HR:IsolateTracking(category)
             switched = switched + 1
         end
     end
-    if not herbs.active then pcall(C_Minimap.SetTracking, herbs.index, true) end
-    self:Print(("Tracking: only %s stays on while the route runs (%d other(s) switched off)."):format(tostring(herbs.name), switched))
+    local turnedOn = not herbs.active
+    if turnedOn then pcall(C_Minimap.SetTracking, herbs.index, true) end
+    if fresh or switched > 0 or turnedOn then
+        self:Print(("Tracking: only %s stays on while the route runs (%d other(s) switched off)."):format(tostring(herbs.name), switched))
+    end
 end
 
 function HR:RestoreTracking()

@@ -107,6 +107,7 @@ function HR:SkipPoint()
 end
 
 local REROUTE_DELAY = 1.5
+local REROUTE_RETRIES = 3
 
 -- Reorders the route from the player's real position (nearest neighbour then 2-opt, as for a
 -- new route). The current point is reordered with the points ahead, so the next target can
@@ -144,8 +145,16 @@ function HR:Reroute(fromCurrent)
         if coroutine.status(co) ~= "dead" then return C_Timer.After(0, step) end
         self.rerouting = false
         if r.index ~= index or (r.rev or 0) ~= rev then
-            return self:ScheduleReroute()
+            r.rerouteRetry = (r.rerouteRetry or 0) + 1
+            if r.rerouteRetry > REROUTE_RETRIES then
+                r.rerouteRetry = nil
+                return
+            end
+            return C_Timer.After(REROUTE_DELAY, function()
+                if self.route == r then self:Reroute(fromCurrent) end
+            end)
         end
+        r.rerouteRetry = nil
         local old = {}
         for i = first, #r.points do old[r.points[i]] = i end
         local points, vstate = {}, {}
@@ -336,6 +345,16 @@ end
 
 function HR:StopRoute(silent, keepTracking)
     local r = self.route
+    if self.generating then
+        self.genToken = (self.genToken or 0) + 1
+        self.generating = false
+        self:RouteChanged()
+        if not r then
+            if not keepTracking then self:RestoreTracking() end
+            if not silent then self:Print("Route generation cancelled.") end
+            return
+        end
+    end
     if not r then
         if not keepTracking then self:RestoreTracking() end
         if not silent then self:Print("No active route.") end

@@ -81,7 +81,10 @@ local function describe(data)
     return out
 end
 
+local BUSY_MAX = 420
+
 local function finish()
+    HR.minimapDiag = nil
     local text = table.concat(lines, "\n")
     HR.db.probe = {time = date("%Y-%m-%d %H:%M:%S"), text = text}
     for _, l in ipairs(lines) do HR:Say(l) end
@@ -659,10 +662,15 @@ function Probe:Run(arg)
     elseif arg == "watch" then
         HR:Say(("Watch in %d s: put the mouse over the minimap."):format(COUNTDOWN))
         C_Timer.After(COUNTDOWN, runWatch)
+    elseif (arg == "blink world" or arg == "blink world hidden" or arg == "zone" or arg == "zone hidden")
+        and HR.VerifyProbing and HR.VerifyProbing() then
+        HR:Say("A route probe is in progress: try again in a few seconds.")
     elseif arg == "blink world" or arg == "blink world hidden" then
+        HR.minimapDiag = GetTime() + BUSY_MAX
         HR:Say(("Phase A in %d s: put the mouse ON a herb blip of the minimap and keep it still."):format(COUNTDOWN))
         C_Timer.After(COUNTDOWN, function() blinkWorld(arg == "blink world hidden") end)
     elseif arg == "zone" or arg == "zone hidden" then
+        HR.minimapDiag = GetTime() + BUSY_MAX
         HR:Say(("Phase A in %d s: put the mouse ON a herb blip of the minimap, near its centre, and keep it still."):format(COUNTDOWN))
         C_Timer.After(COUNTDOWN, function() zoneTest(arg == "zone hidden") end)
     elseif arg == "copy" then

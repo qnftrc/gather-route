@@ -1764,7 +1764,7 @@ do
   local reg, thorium
   for region, nodes in pairs(HerbRoute_OreData) do
     local list = {}
-    for node in pairs(nodes) do if node:find("Thorium", 1, true) and HR.NodeItems()[node] then list[#list + 1] = node end end
+    for node in pairs(nodes) do if HR.NodeItems()[node] == 10620 then list[#list + 1] = node end end
     if #list >= 2 and not reg then reg, thorium = region, list end
   end
   assert(reg, "a region with two thorium nodes")
@@ -1992,6 +1992,50 @@ do
   io.write("KILLS SECTION OK\n")
 end
 
+-- 27. group 1 of the cleanup: stale reroute, probes that exclude each other, stop during the calculation
+do
+  reset(); HR.db.verify = "off"; HR.db.reroute = false
+  printed = {}; go("peacebloom")
+  local rr = HR.route
+  assert(rr, msgs())
+  printed = {}
+  HR:Reroute()
+  assert(HR.rerouting, "the calculation is in progress")
+  HR:DropPoint(rr.index + 5)
+  RunTimers()
+  assert(msgs():find("Reroute from", 1, true), "a stale result is computed again even when /hr reroute is off: " .. msgs())
+  go("stop")
+
+  printed = {}; SlashCmdList.HERBROUTE("Stranglethorn Vale: all")
+  assert(HR.generating == true, "the generation is in progress")
+  SlashCmdList.HERBROUTE("stop"); RunTimers()
+  assert(HR.route == nil and not HR.generating and msgs():find("generation cancelled", 1, true), "stop cancels the generation: " .. msgs())
+
+  reset(); HR.db.verify = "report"; HR.verifyHits = 2; HR.db.chat = true
+  HR.minimapDiag = Now() + 1000
+  go("peacebloom")
+  go("verify")
+  assert(HR.route.vstats.probes == 0 and msgs():find("a /hr probe test is running", 1, true), "route probes wait for a diagnostic test: " .. msgs())
+  HR.minimapDiag = nil
+  RunTimers()
+  assert(HR.route.vstats.probes > 0, "and resume when it is over")
+  go("stop")
+
+  local realBusy = HR.VerifyProbing
+  HR.VerifyProbing = function() return true end
+  printed = {}; HR.minimapDiag = nil
+  SlashCmdList.HERBROUTE("probe blink world")
+  assert(msgs():find("A route probe is in progress", 1, true) and HR.minimapDiag == nil, msgs())
+  HR.VerifyProbing = realBusy
+  printed = {}; SlashCmdList.HERBROUTE("probe blink world")
+  assert(HR.minimapDiag ~= nil, "a diagnostic test holds the minimap")
+  RunTimers()
+  assert(HR.minimapDiag == nil, "and lets it go when it ends")
+  go("verify off")
+  HR.db.verify = "off"
+  io.write("GROUP 1 CLEANUP OK\n")
+end
+
 -- 8. off, and commands
 reset(); HR.db.verify = "off"; nodes = {{first.x, first.y}}
 go("peacebloom"); assert(HR.route.vstats.probes == 0)
@@ -2141,6 +2185,12 @@ HR:StopRoute()
 assert(list() == "Find Herbs,Flight Master", list())
 go("peacebloom"); assert(list() == "Find Herbs", list()); HR:StopRoute()
 assert(list() == "Find Herbs,Flight Master", list())
+go("peacebloom"); assert(list() == "Find Herbs", list())
+go("ores copper vein")
+assert(HR.route.category == "ores" and list() == "Find Minerals", "the tracking follows a new route of another category: " .. list())
+go("peacebloom"); assert(list() == "Find Herbs", list())
+HR:StopRoute()
+assert(list() == "Find Herbs,Flight Master", "the player's own configuration comes back: " .. list())
 
 -- the window opens on the saved category without error
 HR.db.category = "ores"

@@ -80,7 +80,12 @@ local function updateRest()
 end
 
 -- Why a probe cannot run right now, or nil.
+function HR.VerifyProbing()
+    return probing
+end
+
 local function blocked(ignoreRest, noRecipe)
+    if HR.minimapDiag and GetTime() < HR.minimapDiag then return "a /hr probe test is running" end
     local category = (HR.route and HR.route.category) or HR.verifyCategory
     if HR:TrackingActive(category) ~= true then return HR:TrackingName(category) .. " tracking is not active" end
     if not noRecipe and not recipeOpts() then
