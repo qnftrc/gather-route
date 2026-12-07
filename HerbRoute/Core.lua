@@ -107,7 +107,11 @@ local function findHerbs(region, names, category)
         for _, herb in ipairs(available) do
             if normalize(herb) == w then hit = herb break end
         end
-        local alias = not hit and category == "ores" and HR.OreNodesNamed and HR.OreNodesNamed(available, w) or nil
+        local alias
+        if not hit and category == "ores" and HR.OreNodesNamed then
+            local found = HR.OreNodesNamed(available, w)
+            if #found > 0 then alias = found end
+        end
         if not hit and not alias then
             for _, herb in ipairs(available) do
                 if normalize(herb):find(w, 1, true) then hit = herb break end
@@ -115,7 +119,7 @@ local function findHerbs(region, names, category)
         end
         if hit then
             picked[#picked + 1] = hit
-        elseif alias and #alias > 0 then
+        elseif alias then
             for _, node in ipairs(alias) do picked[#picked + 1] = node end
         else
             missing[#missing + 1] = wanted
