@@ -706,8 +706,8 @@ local function build()
         end
         HR:GenerateRoute(ui.region, herbs, start, ui.category)
     end
-    button(ui, "Stats", 60, "TOPRIGHT", -34, -3, function() HR:ToggleStats() end)
-    button(ui, "Sessions", 70, "TOPRIGHT", -98, -3, function() HR:ToggleSessions() end)
+    button(ui, "Stats", 60, "TOPRIGHT", -34, -4, function() HR:ToggleStats() end):SetHeight(18)
+    button(ui, "Sessions", 70, "TOPLEFT", 6, -4, function() HR:ToggleSessions() end):SetHeight(18)
     ui.skip = button(ui, "Skip", 100, "BOTTOM", 0, 40, function() HR:SkipPoint() end)
     ui.stop = button(ui, "Stop", 100, "BOTTOMRIGHT", -16, 40, function() HR:StopRoute() end)
 
