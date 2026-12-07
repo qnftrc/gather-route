@@ -2051,37 +2051,70 @@ lua.execute(r'''
 do
   HR.db.sessions = {}; HR.db.statsWindow = {}; HR.db.sessionsWindow = {}
   playerMap = 37
-  local popup
-  StaticPopup_Show = function(name) popup = name end
   local function loot() HR.LootEvent("LOOT_OPENED"); HR.StatsMoney("You loot 5 Gold"); HR.LootEvent("LOOT_CLOSED") end
+  local function confirmShown() local c = HR.SessionsConfirm() return c ~= nil and c:IsShown() end
 
   SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
   assert(HR.route)
-  loot(); Advance(300); HR:StopRoute(true)
-  assert(#HR.db.sessions == 0, "a route under 10 minutes is not kept")
+  loot(); Advance(300); HR:StopRoute()
+  assert(#HR.db.sessions == 0 and not HR.db.pendingSession and not confirmShown(), "a route under 10 minutes is neither kept nor offered")
 
   SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
-  Advance(1200); HR:StopRoute(true)
-  assert(#HR.db.sessions == 0, "a route without gold is not kept")
+  Advance(1200); HR:StopRoute()
+  assert(#HR.db.sessions == 0 and not HR.db.pendingSession, "a route without gold is neither kept nor offered")
 
+  -- manual stop: the window asks, Yes keeps the session
   SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
-  loot(); Advance(1200)
-  assert(HR.StatsResetAsk() == false and popup == "HERBROUTE_SAVE_SESSION", "Reset of a long session asks")
-  StaticPopupDialogs.HERBROUTE_SAVE_SESSION.OnAccept()
-  assert(#HR.db.sessions == 1, "Yes keeps the session")
+  loot(); Advance(1200); HR:StopRoute()
+  assert(HR.route == nil and #HR.db.sessions == 0 and HR.db.pendingSession and confirmShown(), "a manual stop asks first")
+  HR:SessionsAnswer(true)
+  assert(#HR.db.sessions == 1 and not HR.db.pendingSession and not confirmShown(), "Yes keeps the session")
   local e = HR.db.sessions[1]
   assert(e.region == "Elwynn Forest" and e.category == "herbs" and e.duration >= 1200 and e.duration < 1400 and e.kills == 50000 and e.gather == 0, e.region .. " " .. e.duration .. " " .. e.kills)
-  assert(HR.StatsElapsed() == 0, "the stats restarted")
 
-  loot(); Advance(700); popup = nil
-  assert(HR.StatsResetAsk() == false and popup)
-  StaticPopupDialogs.HERBROUTE_SAVE_SESSION.OnCancel()
-  assert(#HR.db.sessions == 1, "No discards the session")
+  -- No discards
+  SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
+  loot(); Advance(700); HR:StopRoute()
+  assert(confirmShown())
+  HR:SessionsAnswer(false)
+  assert(#HR.db.sessions == 1 and not HR.db.pendingSession and not confirmShown(), "No discards the session")
 
+  -- an internal stop (silent: route finished, replaced) keeps the session without asking
+  SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
   loot(); Advance(650); HR:StopRoute(true)
-  assert(#HR.db.sessions == 2 and HR.db.sessions[2].duration >= 650, "Stop keeps the session")
-  popup = nil
-  assert(HR.StatsResetAsk() == true and popup == nil, "a stopped session resets without asking")
+  assert(#HR.db.sessions == 2 and not HR.db.pendingSession and not confirmShown(), "a silent stop keeps the session at once")
+
+  -- no answer: a new route keeps the pending session
+  SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
+  loot(); Advance(700); HR:StopRoute()
+  assert(#HR.db.sessions == 2 and HR.db.pendingSession)
+  SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
+  assert(#HR.db.sessions == 3 and not HR.db.pendingSession and not confirmShown(), "no answer before a new route: kept")
+  HR:StopRoute(true)
+
+  -- no answer: a reload keeps the pending session
+  SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
+  loot(); Advance(700); HR:StopRoute()
+  local before = #HR.db.sessions
+  assert(HR.db.pendingSession)
+  HR:InitSessions()
+  assert(#HR.db.sessions == before + 1 and not HR.db.pendingSession, "no answer before a reload: kept")
+
+  -- Reset of a running route: the stats restart at once, the window decides for the part already done
+  SlashCmdList.HERBROUTE("peacebloom"); RunTimers()
+  loot(); Advance(1200)
+  before = #HR.db.sessions
+  assert(HR.StatsResetAsk() == true and HR.StatsElapsed() == 0 and HR.db.pendingSession and confirmShown(), "Reset asks")
+  HR:SessionsAnswer(true)
+  assert(#HR.db.sessions == before + 1)
+  loot(); Advance(700)
+  assert(HR.StatsResetAsk() == true and confirmShown())
+  HR:SessionsAnswer(false)
+  assert(#HR.db.sessions == before + 1, "No at Reset discards")
+  HR:StopRoute(true)
+  Advance(10)
+  HR.db.pendingSession = nil
+  assert(HR.StatsResetAsk() == true and not HR.db.pendingSession, "nothing to ask for a stopped or short session")
 
   local now = time()
   local function s(region, cat, at, dur, g, k) return {at = at, region = region, category = cat, duration = dur, gather = g, kills = k, items = {}} end
@@ -2114,7 +2147,6 @@ do
   assert(HR:UseZone("Ashenvale", "herbs") == true)
   local f = HR.UIFrame()
   assert(f.region == "Ashenvale" and f.category == "herbs" and HR.db.browse == "region" and HR.db.category == "herbs")
-  StaticPopup_Show = nil
   HR.db.sessions = {}
   io.write("SESSIONS OK\n")
 end

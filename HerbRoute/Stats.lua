@@ -238,6 +238,7 @@ function HR.StatsTotal()
 end
 
 function HR:StatsStart()
+    if self.SessionsFlush then self:SessionsFlush() end
     s = newSession()
     s.region, s.category = self.route and self.route.region, self.route and self.route.category
     gather, lootWin = nil, nil
@@ -258,10 +259,15 @@ function HR.StatsSnapshot()
         gather = (gatherTotal()), kills = (lootTotal()), items = top}
 end
 
-function HR:StatsStop()
+function HR:StatsStop(ask)
     if s and not s.stoppedAt then
         s.stoppedAt = GetTime()
-        if self.SessionsSave then self:SessionsSave(HR.StatsSnapshot()) end
+        local snap = HR.StatsSnapshot()
+        if ask and self.SessionsAsk and HR.SessionEligible and HR.SessionEligible(snap) then
+            self:SessionsAsk(snap)
+        elseif self.SessionsSave then
+            self:SessionsSave(snap)
+        end
     end
     gather, lootWin = nil, nil
     self:UpdateStats()
@@ -277,37 +283,12 @@ function HR.StatsReset()
     HR:UpdateStats()
 end
 
-local pendingSnapshot
-
-StaticPopupDialogs = StaticPopupDialogs or {}
-StaticPopupDialogs["HERBROUTE_SAVE_SESSION"] = {
-    text = "Save this session?",
-    button1 = YES or "Yes",
-    button2 = NO or "No",
-    OnAccept = function()
-        if pendingSnapshot then HR:SessionsSave(pendingSnapshot) end
-        pendingSnapshot = nil
-        HR.StatsReset()
-    end,
-    OnCancel = function()
-        pendingSnapshot = nil
-        HR.StatsReset()
-    end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = false,
-}
-
--- A running route long enough to be a session asks first; returns true when the stats were reset at once.
+-- A running session long enough to be kept is reset at once; Sessions asks whether the part already done is saved.
 function HR.StatsResetAsk()
     if not s then return true end
     local snap = (not s.stoppedAt) and HR.StatsSnapshot()
-    if snap and HR.SessionEligible and HR.SessionEligible(snap) and StaticPopup_Show then
-        pendingSnapshot = snap
-        StaticPopup_Show("HERBROUTE_SAVE_SESSION")
-        return false
-    end
     HR.StatsReset()
+    if snap and HR.SessionEligible and HR.SessionEligible(snap) and HR.SessionsAsk then HR:SessionsAsk(snap) end
     return true
 end
 

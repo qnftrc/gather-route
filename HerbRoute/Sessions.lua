@@ -34,6 +34,56 @@ function HR:SessionsPurge()
     self.db.sessions = keep
 end
 
+local confirm
+
+local function buildConfirm()
+    confirm = CreateFrame("Frame", "HerbRouteSaveSessionFrame", UIParent, "BasicFrameTemplateWithInset")
+    confirm:SetSize(230, 110)
+    confirm:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+    confirm:SetFrameStrata("DIALOG")
+    confirm:SetClampedToScreen(true)
+    if confirm.SetTitle then confirm:SetTitle("HerbRoute") elseif confirm.TitleText then confirm.TitleText:SetText("HerbRoute") end
+    confirm.text = confirm:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    confirm.text:SetPoint("TOP", confirm, "TOP", 0, -34)
+    confirm.text:SetText("Save this session?")
+    confirm.detail = confirm:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    confirm.detail:SetPoint("TOP", confirm, "TOP", 0, -54)
+    local function answer(text, x, save)
+        local b = CreateFrame("Button", nil, confirm, "UIPanelButtonTemplate")
+        b:SetSize(80, 22)
+        b:SetPoint("BOTTOM", confirm, "BOTTOM", x, 14)
+        b:SetText(text)
+        b:SetScript("OnClick", function() HR:SessionsAnswer(save) end)
+        return b
+    end
+    confirm.yes = answer("Yes", -45, true)
+    confirm.no = answer("No", 45, false)
+end
+
+function HR.SessionsConfirm()
+    return confirm
+end
+
+function HR:SessionsAnswer(save)
+    local snap = self.db.pendingSession
+    self.db.pendingSession = nil
+    if confirm then confirm:Hide() end
+    if save and snap then self:SessionsSave(snap) end
+end
+
+-- No answer (new route, reload): the session is kept.
+function HR:SessionsFlush()
+    if self.db.pendingSession then self:SessionsAnswer(true) end
+end
+
+function HR:SessionsAsk(snap)
+    self:SessionsFlush()
+    self.db.pendingSession = snap
+    if not confirm then buildConfirm() end
+    confirm.detail:SetText(("%s, %s, %s"):format(HR.RegionLabel(snap.region), HR.SessionMinutes(snap.duration), HR.SessionGold((snap.gather or 0) + (snap.kills or 0))))
+    confirm:Show()
+end
+
 function HR:SessionsSave(snap)
     if not HR.SessionEligible(snap) then return false end
     local list = store()
@@ -94,6 +144,9 @@ end
 local function minutes(sec)
     return ("%dm"):format(math.floor(sec / 60 + 0.5))
 end
+
+HR.SessionMinutes = minutes
+HR.SessionGold = short
 
 local function cells(i)
     local out
@@ -284,6 +337,7 @@ function HR:InitSessions()
     local st = settings()
     view = st.view == "average" and "average" or "list"
     filter = (st.filter == "herbs" or st.filter == "ores") and st.filter or nil
+    self:SessionsFlush()
     self:SessionsPurge()
     if st.shown then self:ToggleSessions(true) end
 end

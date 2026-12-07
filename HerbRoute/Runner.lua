@@ -361,7 +361,7 @@ function HR:StopRoute(silent, keepTracking)
         return
     end
     self.route = nil
-    if self.StatsStop then self:StatsStop() end
+    if self.StatsStop then self:StatsStop(not silent) end
     removeUID(r.current)
     if not keepTracking then self:RestoreTracking() end
     if not silent then self:Print("Route stopped.") end
