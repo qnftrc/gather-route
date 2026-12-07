@@ -706,8 +706,16 @@ local function build()
         end
         HR:GenerateRoute(ui.region, herbs, start, ui.category)
     end
-    button(ui, "Stats", 60, "TOPRIGHT", -34, -4, function() HR:ToggleStats() end):SetHeight(18)
-    button(ui, "Sessions", 70, "TOPLEFT", 6, -4, function() HR:ToggleSessions() end):SetHeight(18)
+    local function titleButton(text, w, point, x, onClick)
+        local b = button(ui, text, w, point, x, -4, onClick)
+        b:SetHeight(14)
+        b:SetNormalFontObject("GameFontNormalSmall")
+        b:SetHighlightFontObject("GameFontHighlightSmall")
+        b:SetDisabledFontObject("GameFontDisableSmall")
+        return b
+    end
+    titleButton("Stats", 60, "TOPRIGHT", -34, function() HR:ToggleStats() end)
+    titleButton("Sessions", 70, "TOPLEFT", 6, function() HR:ToggleSessions() end)
     ui.skip = button(ui, "Skip", 100, "BOTTOM", 0, 40, function() HR:SkipPoint() end)
     ui.stop = button(ui, "Stop", 100, "BOTTOMRIGHT", -16, 40, function() HR:StopRoute() end)
 
