@@ -1,13 +1,13 @@
 # Nettoyage du code : résultats de la première relecture et plan
 
-Mis de côté à la demande du joueur (2026-11-24) pour y revenir plus tard. Rien de ce qui suit n'est corrigé. Source : deux relectures indépendantes lancées avec les consignes de `.claude/agents/addon-reviewer.md` (lecture seule), sur le code à l'état du commit `65cfbb0`. Les quatre suites de `tools/test_addon.py` passaient.
+Mis de côté à la demande du joueur (2026-11-24) pour y revenir plus tard. Rien de ce qui suit n'est corrigé, sauf le point 1 du groupe 1 (régression de `/hr ores copper`, corrigée le 2026-12-07, `04f692f`). Source : deux relectures indépendantes lancées avec les consignes de `.claude/agents/addon-reviewer.md` (lecture seule), sur le code à l'état du commit `65cfbb0`. Les quatre suites de `tools/test_addon.py` passaient.
 
 Légende : **vérifié** = reproduit ou lu dans le code par Claude après la relecture ; **rapporté** = trouvé par un relecteur, non revérifié ; **à vérifier en jeu** = invérifiable hors jeu.
 
 ## Groupe 1 : bugs (un test chacun)
 | # | Défaut | Où | Statut |
 |---|---|---|---|
-| 1 | **Régression du client français (`906a648`)** : `/hr ores copper` ne trouve plus rien. Le repli par sous-chaîne est sauté parce que la liste d'alias vide compte comme « vraie ». Contournement : taper le nom complet (`copper vein`). Correction probable : ne retenir l'alias que s'il est non vide. Aucun test ne couvrait un nom de minerai partiel | `Core.lua`, `findHerbs` | vérifié |
+| 1 | ~~**Régression du client français (`906a648`)** : `/hr ores copper` ne trouve plus rien. Le repli par sous-chaîne est sauté parce que la liste d'alias vide compte comme « vraie ». Contournement : taper le nom complet (`copper vein`). Correction probable : ne retenir l'alias que s'il est non vide. Aucun test ne couvrait un nom de minerai partiel~~ **Corrigée le 2026-12-07** (`04f692f`) : l'alias n'est retenu que s'il est non vide, tests de noms partiels ajoutés | `Core.lua`, `findHerbs` | corrigé |
 | 2 | Un recalcul de route est perdu quand la route change pendant le calcul et que `/hr reroute` est coupé (réglage par défaut) : `ScheduleReroute` ne fait rien. Touche F61 (recalcul à l'arrivée), D42 (retour d'un point) et `/hr reroute now` | `Runner.lua` (`Reroute`, `ScheduleReroute`) | vérifié |
 | 3 | Collision entre `/hr probe blink world`, `/hr probe zone` et la vérification automatique : `probing` est local à `Verify.lua`, la minimap peut rester décalée jusqu'à un `/reload` | `Verify.lua`, `Probe.lua` | lu dans le code, non reproduit |
 | 4 | Passer d'une route d'herbes à une route de minerais sans arrêt garde le pistage « Find Herbs » ; la vérification ne sonde alors rien | `Runner.lua` (`StartRoute`), `Tracking.lua` (`IsolateTracking`) | rapporté, reproduit par le relecteur |
