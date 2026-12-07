@@ -47,7 +47,7 @@ Le tracé actuel (carte du monde et minimap) montre **tous les emplacements poss
 | B35 | **Choisir par objet** : cocher plusieurs herbes ou minerais et obtenir les régions classées par nombre de points décroissant, avec une recherche par lettres dans la liste d'objets | Demande du joueur (livré : F74, D48) |
 | B36 | **Tri par rentabilité** : d'après le scan d'Auctionator, objets du plus cher au moins cher et zones classées par valeur, deux listes dans la même fenêtre (4 lignes chacune), menu View | Demande du joueur (livré : F75, D49) |
 | B37 | **Fenêtre plus courte** : un bouton Options qui cache ou montre les cases, à droite de « My position », fenêtre élargie à 380 ; messages du chat désactivés par défaut | Demande du joueur (livré : F76, D50) |
-| B38 | **Données de Mount Hyjal** : récupérer sur Wowhead Forever les herbes et gisements de la zone (Marefoil, Hyjal Silphium, Heavy Thorium Vein, et les points manquants des autres) ; Shen'dralas abandonnée | Demande du joueur (livré : F77, D51) |
+| B38 | **Données de Mount Hyjal** : récupérer sur Wowhead Forever les herbes et gisements de la zone (Black Lotus, Marefoil, Hyjal Silphium, Heavy Thorium Vein, et les points manquants des autres) ; Shen'dralas abandonnée | Demande du joueur (livré : F77, D51) |
 | B39 | **Fenêtre de stats comme celle de SkinRoute** : section « Kills (mob loot) » avec case activée par défaut, compteurs, taille de SkinRoute | Demande du joueur (livré : F72, D52) |
 
 ## 3. Faits établis

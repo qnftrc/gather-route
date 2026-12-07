@@ -51,7 +51,7 @@ Lecture : de gauche à droite, le parcours d'un joueur qui récolte ; de haut en
 | Tranche | Histoires |
 |---|---|
 | **Essentiel** | 🟦 Base d'origine jamais modifiée, ajouts seulement (D8, D17) · 🟦 Minerais GatherMate, 8 920 points (F59) |
-| **Confort** | 🟦 Minerais Wowhead par export du navigateur, 520 points ajoutés (F51) · 🟦 Données de zone Wowhead : Mount Hyjal, +366 points (F77) · 🟦 Outils de fusion, de comparaison et de doublons (`tools/`, `docs/COMPARAISON_BASES.md`, `docs/DOUBLONS.md`) |
+| **Confort** | 🟦 Minerais Wowhead par export du navigateur, 520 points ajoutés (F51) · 🟦 Données de zone Wowhead : Mount Hyjal, +430 points (F77) · 🟦 Outils de fusion, de comparaison et de doublons (`tools/`, `docs/COMPARAISON_BASES.md`, `docs/DOUBLONS.md`) |
 | **Plus tard** | ⛔ Recalage de la base d'après les écarts mesurés (F43) |
 
 ### 8. Diagnostiquer

@@ -32,7 +32,7 @@ Rappel : **validé en jeu** : la lecture de la minimap (`/hr probe`, `blink worl
 | F74 | Vue Item (D48) | Plusieurs objets, régions classées par points, recherche | Classement, sélection, route | Rendu de la liste, recherche, Generate |
 | F75 | Menu View et vue Value (D49) | Prix × points, deux listes de 4 lignes | Prix, classement, vue | Rendu, défilement des deux listes, prix après un scan d'Auctionator |
 | F76 | Bouton Options (D50) | Masqué par défaut, largeur 380, chat désactivé par défaut avec migration | Visibilité des cadres, migration | Première ouverture sans lignes superposées, bouton Options, chat désactivé |
-| F77 | Données de zone Wowhead (D51) | Export console + fusion, fichiers séparés, `--only-region` | Outil sur faux export | Routes de Mount Hyjal (Marefoil, Hyjal Silphium, Heavy Thorium Vein), positions sur la minimap |
+| F77 | Données de zone Wowhead (D51) | Export console + fusion, fichiers séparés, `--only-region` | Outil sur faux export | Routes de Mount Hyjal (Black Lotus, Marefoil, Hyjal Silphium, Heavy Thorium Vein), prix de ces objets dans la vue Value, positions sur la minimap |
 
 ## 2. Sondes de diagnostic (`/hr probe`)
 | Réf. | Fonctionnalité | Choix de conception | État | Tests à faire en jeu |
