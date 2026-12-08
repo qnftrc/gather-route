@@ -1706,6 +1706,9 @@ do
   assert(ni["Demonsage"] == 248821, "Demonsage has its item in the table")
   local ids = {}
   for node, id in pairs(ni) do if node ~= "TestNb" and id then ids[id] = node end end
+  HR.db.prices[248822] = nil
+  assert(HR:RefreshPrices() > 0 and HR.db.prices[248822] and HR.db.prices[248822].c == 1000 + (248822 % 1000), "Death Lotus is read from Auctionator with the other table items")
+  ids[248822] = "Death Lotus"
   go("stats reset")
   HR.GatherEvent("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 2366)
   local tot = 0

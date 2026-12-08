@@ -21,6 +21,7 @@ local ITEMS = {
     [2776] = "Gold Ore", [3858] = "Mithril Ore", [7911] = "Truesilver Ore", [10620] = "Thorium Ore",
     [11370] = "Dark Iron Ore", [3340] = "Incendicite Ore", [4278] = "Lesser Bloodstone Ore",
     [248821] = "Demonsage", [248823] = "Marefoil", [274979] = "Hyjal Silphium", [248815] = "Heavy Thorium Ore",
+    [248822] = "Death Lotus",
 }
 
 local NODE_ITEM = {
