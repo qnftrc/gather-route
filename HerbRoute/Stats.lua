@@ -403,8 +403,6 @@ function HR.LootEvent(event)
         HR:UpdateStats()
     elseif event == "LOOT_CLOSED" then
         if lootWin then lootWin.open, lootWin.closeAt = false, GetTime() + LOOT_GRACE end
-        local g = gather
-        if g and g.seen and not g.open then closeWindow(g) end
     end
 end
 
@@ -484,13 +482,22 @@ function HR.StatsMoney(message)
     HR:UpdateStats()
 end
 
+local function plainText(message)
+    if type(message) ~= "string" or isSecret(message) then return "<unreadable message>" end
+    return (message:gsub("|c%x+", ""):gsub("|cn[%w_]+:", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""))
+end
+
+local function dropped(message, why)
+    if s and not s.stoppedAt then record({text = plainText(message), target = "ignored", why = why}) end
+end
+
 function HR.StatsLoot(message)
     local gatherWin = windowOpen()
     local lootOpen = lootWindowOpen()
-    if not gatherWin and not lootOpen then return end
+    if not gatherWin and not lootOpen then return dropped(message, "no gathering or creature loot window open") end
     if type(message) ~= "string" or isSecret(message) then
         if gatherWin then gather.unreadable = true end
-        return
+        return dropped(message, "message unreadable (secret value)")
     end
     local mine
     local patterns = selfPatterns()
@@ -501,12 +508,12 @@ function HR.StatsLoot(message)
             if message:match("^" .. pat[1] .. "$") then mine = true break end
         end
     end
-    if not mine then return end
+    if not mine then return dropped(message, "not a message about your own loot") end
     local link = message:match("(|c%x+|Hitem:.-|h%[.-%]|h|r)") or message:match("(|cn[%w_]+:|Hitem:.-|h%[.-%]|h|r)") or message:match("(|Hitem:.-|h%[.-%]|h)")
     local id = link and tonumber(link:match("|Hitem:(%d+)"))
     if not id then
         if gatherWin then gather.unreadable = true end
-        return
+        return dropped(message, "no item link readable")
     end
     local n = tonumber(message:match("|h|rx(%d+)") or message:match("|hx(%d+)")) or 1
     local q = linkQuality(link, id)

@@ -1995,6 +1995,41 @@ do
   io.write("KILLS SECTION OK\n")
 end
 
+-- 26b. an item that arrives after the loot window closed still counts; dropped loot messages are listed in the debug
+do
+  HR.db.statsWindow = {}
+  HR.db.prices = {}
+  GetItemInfo, Auctionator = nil, nil
+  GetLootSourceInfo = function() return "GameObject-0-1-1-1-5555-0000000009" end
+  local function msg(id, name, n) return "You receive loot: |cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r" .. (n and ("x" .. n) or "") .. "." end
+  local function lastDebug() local d = HR.StatsDebug() return d[#d] end
+  local rg = gaSetup()
+  HR.StatsLoot(msg(248821, "Demonsage", 2))
+  assert(lastDebug():find("no gathering or creature loot window open", 1, true), lastDebug())
+  HR.StatsGatherStart()
+  HR.LootEvent("LOOT_OPENED")
+  HR.StatsLoot(msg(2447, "Peacebloom", 1))
+  HR.StatsGatherEnd(true)
+  HR.LootEvent("LOOT_CLOSED")
+  HR.StatsLoot(msg(248821, "Demonsage", 2))
+  assert(HR.StatsText().names:find("Demonsage x2", 1, true), "an item after the loot window closed counts during the grace period: " .. HR.StatsText().names)
+  Advance(9); RunTimers()
+  HR.StatsLoot(msg(248821, "Demonsage", 1))
+  assert(HR.StatsText().names:find("Demonsage x2", 1, true) and lastDebug():find("no gathering or creature loot window open", 1, true), "after the grace period nothing more is counted")
+  HR.StatsGatherStart()
+  HR.StatsLoot("Bob receives loot: |cffffffff|Hitem:2447::::::::60:::::|h[Peacebloom]|h|r.")
+  assert(lastDebug():find("not a message about your own loot", 1, true), lastDebug())
+  HR.StatsLoot("You receive loot: nothing.")
+  assert(lastDebug():find("no item link readable", 1, true), lastDebug())
+  issecretvalue = function() return true end
+  HR.StatsLoot(msg(2447, "Peacebloom", 1))
+  issecretvalue = nil
+  assert(lastDebug():find("message unreadable", 1, true), lastDebug())
+  gaTeardown()
+  GetLootSourceInfo = nil
+  io.write("LOOT AFTER CLOSE OK\n")
+end
+
 -- 27. group 1 of the cleanup: stale reroute, probes that exclude each other, stop during the calculation
 do
   reset(); HR.db.verify = "off"; HR.db.reroute = false
