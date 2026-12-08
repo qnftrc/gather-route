@@ -2326,6 +2326,24 @@ do
     assert(#HR:GetRegions("both") >= #HR:GetRegions("herbs"))
     io.write("MIXED UI OK\n")
   end
+
+  do
+    LOOT_ITEM_SELF = "You receive loot: %s."; LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
+    HR:StopRoute(true)
+    HR:UseZone("Stranglethorn Vale", "both")
+    HR.UIGenerate(); RunTimers()
+    assert(HR.route and HR.route.category == "both")
+    HR.StatsGatherStart()
+    HR.StatsLoot("You receive loot: |cff1eff00|Hitem:8839::::::::60:::::|h[Blindweed]|h|rx2.")
+    HR.StatsLoot("You receive loot: |cffffffff|Hitem:2770::::::::60:::::|h[Copper Ore]|h|rx3.")
+    local names = HR.StatsText().names
+    local hp, op = names:find("  Herbs", 1, true), names:find("  Ores", 1, true)
+    assert(hp and op and hp < op, "Herbs then Ores sections: " .. names)
+    local bw, co = names:find("Blindweed x2", 1, true), names:find("Copper Ore x3", 1, true)
+    assert(bw and co and hp < bw and bw < op and op < co, "each item sits under its section: " .. names)
+    HR:StopRoute(true)
+    io.write("MIXED STATS OK\n")
+  end
 end
 ''')
 

@@ -8,6 +8,7 @@ local NAME_W = 150
 local ROW_W = 228
 local LOOT_GRACE = 2 -- seconds after a creature loot window closes during which its messages still count
 local GATHER_COLOR, KILL_COLOR = "|cffd9a066", "|cff7fcf7f"
+local HERB_COLOR, ORE_COLOR = "|cffbf8cff", "|cffbfbfbf"
 
 local ITEMS = {
     [2447] = "Peacebloom", [765] = "Silverleaf", [2449] = "Earthroot", [785] = "Mageroyal",
@@ -553,10 +554,30 @@ local function lines()
         list[#list + 1] = {id = id, e = e, p = p, src = src, v = p * e.count}
     end
     table.sort(list, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.e.name < b.e.name end)
-    for _, it in ipairs(list) do
-        local value = it.src and HR.Money(it.v) or "no price"
-        body[#body + 1] = ("%s x%d  %s%s"):format(it.e.name, it.e.count, value, it.src == "vendor" and " (vendor)" or "")
-        row(("%s x%d"):format(it.e.name, it.e.count), value .. (it.src == "vendor" and "*" or ""))
+    local function addItems(items)
+        for _, it in ipairs(items) do
+            local value = it.src and HR.Money(it.v) or "no price"
+            body[#body + 1] = ("%s x%d  %s%s"):format(it.e.name, it.e.count, value, it.src == "vendor" and " (vendor)" or "")
+            row(("%s x%d"):format(it.e.name, it.e.count), value .. (it.src == "vendor" and "*" or ""))
+        end
+    end
+    if s.category == "both" and #list > 0 then
+        local herbs, ores = {}, {}
+        for _, it in ipairs(list) do
+            local bucket = it.e.name:find(" Ore$") and ores or herbs
+            bucket[#bucket + 1] = it
+        end
+        local function section(label, color, items)
+            if #items == 0 then return end
+            local sum = 0
+            for _, it in ipairs(items) do sum = sum + it.v end
+            row(color .. "  " .. label .. "|r", color .. HR.Money(sum) .. "|r")
+            addItems(items)
+        end
+        section("Herbs", HERB_COLOR, herbs)
+        section("Ores", ORE_COLOR, ores)
+    else
+        addItems(list)
     end
     if #list == 0 then
         body[1] = "Nothing gathered yet."
