@@ -36,6 +36,9 @@ Rappel : **validé en jeu** : la lecture de la minimap (`/hr probe`, `blink worl
 | F78 | Fenêtre Sessions (D54) | `/hr sessions`, routes de 10 minutes ou plus gardées 7 jours, List et Average (#, Avg, or par heure), filtres, « Use in main window » | Seuil, purge, moyennes pondérées, filtres, `UseZone` | Rendu, colonnes, noms longs, infobulle, clic sur une ligne |
 | F79 | Cadre Yes / No (D55, D56) | Au Stop manuel et au Reset ; enregistrement automatique à la fin de route et au remplacement ; sans réponse enregistré ; sans `StaticPopup` | Yes, No, sans réponse, rechargement, Reset | Affichage du cadre ; disparition de l'alerte `ADDON_ACTION_FORBIDDEN` au changement de layer (R52) |
 | F80 | Boutons de la barre de titre (D57) | Sessions à gauche, Stats à droite, 14 de haut, petite police | Aucun (position) | Tiennent-ils dans le bandeau, texte lisible |
+| F81 | Clic sur une session (D60) | Ses stats figées dans la fenêtre de stats, en lecture seule, « Back to live » | Aucun (clic non rejoué) | Rendu, bouton Back to live |
+| F82 | Route mixte herbes + minerais (D61) | Case Both, coût de bascule 0 à 20, `/hr switchcost` | Aucun (pistage) | Route sur Mount Hyjal, nombre de bascules, coût réel d'une bascule |
+| F83 | Alerte de changement de pistage (D62) | Haut de l'écran, clic gauche, distance réglable, ou changement automatique | Aucun (affichage) | Position, clic, combat |
 
 ## 2. Sondes de diagnostic (`/hr probe`)
 | Réf. | Fonctionnalité | Choix de conception | État | Tests à faire en jeu |

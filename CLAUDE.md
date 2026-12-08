@@ -19,7 +19,7 @@ Réponse apportée : un add-on **séparé**, `HerbRoute/`, qui dépend de TomTom
 - Position de départ : celle du joueur si présent dans la région choisie, sinon centre de carte (50, 50) ; champs X/Y modifiables dans l'UI (drapeau `dirty`).
 - Tracé sur la carte du monde et la minimap dessiné par l'add-on (`Overlay.lua`), car TomTom ne dessine que des pins. Projection minimap calquée sur HereBeDragons-Pins-2.0 (rayon de vue, rotation, disque à 0,9). Overlay carte désactivé en mode manette (`TomTom:IsGamepadUI()`), TomTom documentant un taint.
 - Suppression de la route : bouton Stop, `/hr stop`. Retirer le point courant via TomTom = passer au suivant ; suppression groupée (plusieurs retraits dans la même frame) = arrêt. Limite connue : `/way reset all` avec la route comme seul waypoint est vu comme un retrait unique (donc « skip »).
-- Hors périmètre v1 : routes multi-régions, texte de l'UI en français (l'UI est en anglais ; les noms de régions français sont pris en charge, D47), aperçu dans la fenêtre de l'add-on.
+- Route mixte herbes + minerais ajoutée le 2026-12-08 (catégorie `both`, coût de bascule de pistage réglable, D61 à D63). Hors périmètre v1 : routes multi-régions, texte de l'UI en français (l'UI est en anglais ; les noms de régions français sont pris en charge, D47), aperçu dans la fenêtre de l'add-on.
 
 ## Structure
 ```
@@ -42,19 +42,20 @@ HerbRoute/
   MinimapUtil.lua    helpers partagés : lecture du survol de la minimap, curseur, déplacement de la minimap
   Probe.lua          /hr probe : diagnostic de la lecture de la minimap
   Verify.lua         vérification du prochain waypoint sur la minimap (/hr verify)
+  Mixed.lua          route mixte herbes + minerais : alerte cliquable de changement de pistage, changement automatique (/hr switchcost, alertdist, switchauto ; D61 à D63)
   Gather.lua         événements de cueillette : vague de ressondage, point cueilli (/hr gather)
   Stats.lua          fenêtre de stats : durée, butin des cueillettes et des bêtes, or, prix d'Auctionator (/hr stats)
   Sessions.lua       fenêtre Sessions (/hr sessions) : routes de 10 minutes ou plus gardées 7 jours, vues List et Average, cadre Yes / No « Save this session? » (D54 à D56)
   UI.lua             fenêtre (région, herbes, départ, mode, rayon, boutons)
 tools/               génération des données et tests (voir tools/README.md)
 ```
-Ordre de chargement (toc) : Data (HerbData, HerbDataGatherMate, HerbDataWowheadZones, OreDataGatherMate, OreDataWowhead puis OreDataWowheadZones), Core, Locale, Tracking, Resolver, MinimapUtil, RouteMath, Runner, Overlay, Probe, Verify, Gather, Stats, Sessions, UI. Le namespace partagé est la table `HR` (2e valeur de `...`), exposée aussi en global `HerbRoute`.
+Ordre de chargement (toc) : Data (HerbData, HerbDataGatherMate, HerbDataWowheadZones, OreDataGatherMate, OreDataWowhead puis OreDataWowheadZones), Core, Locale, Tracking, Resolver, MinimapUtil, RouteMath, Runner, Overlay, Probe, Verify, Mixed, Gather, Stats, Sessions, UI. Le namespace partagé est la table `HR` (2e valeur de `...`), exposée aussi en global `HerbRoute`.
 
 ## Vérification
 Voir `tools/README.md`. Résumé : `tools/test_math.py` compare `RouteMath.lua` au JS du planner (4 cas, identiques) ; `tools/test_addon.py` exécute Core/Resolver/Runner/Overlay/UI sur un faux environnement WoW/TomTom (lupa).
 
 ## État et risques
-- **Validé en jeu** (le joueur a lancé l'add-on) : lecture de la minimap par `/hr probe`, calibration des sondes (herbes et minerais), projection des points sur la minimap (décalage de 3 unités, échelle 1,01), tracé de la carte du monde, prix d'Auctionator dans les stats et la vue Value. **Seulement testé hors jeu** : génération et suivi de route, fenêtre, vérification et retrait en route, `/hr reroute`, `/hr merge`, touches et bouton Skip, tracé de la minimap, fenêtre Sessions et cadre Yes / No (F78, F79), boutons de la barre de titre (F80). Alerte `ADDON_ACTION_FORBIDDEN` au changement de layer (R52) : cause non établie, voir le journal du 2026-12-07. Garder `/console scriptErrors 1` pour les essais.
+- **Validé en jeu** (le joueur a lancé l'add-on) : lecture de la minimap par `/hr probe`, calibration des sondes (herbes et minerais), projection des points sur la minimap (décalage de 3 unités, échelle 1,01), tracé de la carte du monde, prix d'Auctionator dans les stats et la vue Value. **Seulement testé hors jeu** : génération et suivi de route, fenêtre, vérification et retrait en route, `/hr reroute`, `/hr merge`, touches et bouton Skip, tracé de la minimap, fenêtre Sessions et cadre Yes / No (F78, F79), boutons de la barre de titre (F80), clic sur une session (F81), route mixte et alerte de changement de pistage (F82, F83 : coût réel d'une bascule, position et clic de l'alerte, combat). Alerte `ADDON_ACTION_FORBIDDEN` au changement de layer (R52) : cause non établie, voir le journal du 2026-12-07. Garder `/console scriptErrors 1` pour les essais.
 - Les clés de région sont anglaises ; un client français passe par la table de `Locale.lua` (de mémoire, non vérifiée), sinon `/hr setmap`.
 - Le client est passé au build 71037 (patch du 21 novembre) : la calibration (`/hr verify calibrate`, `calibrate ores`) est à refaire après chaque changement de build (D14, R45).
 - Noms de templates UI utilisés (`BasicFrameTemplateWithInset`, `UICheckButtonTemplate`, `UIPanelButtonTemplate`, `InputBoxTemplate`, `OptionsSliderTemplate`, `UIPanelScrollFrameTemplate`) supposés présents sur ce client.
