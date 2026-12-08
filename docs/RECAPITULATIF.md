@@ -1,6 +1,6 @@
 # Récapitulatif : choix de conception et tests à faire
 
-Synthèse de [FONCTIONNALITES.md](FONCTIONNALITES.md), [JOURNAL.md](JOURNAL.md) (décisions D1 à D57, risques R1 à R53) et [BESOINS.md](BESOINS.md) (besoins B1 à B42). En cas de divergence, ces trois fichiers font foi.
+Synthèse de [FONCTIONNALITES.md](FONCTIONNALITES.md), [JOURNAL.md](JOURNAL.md) (décisions D1 à D59, risques R1 à R54) et [BESOINS.md](BESOINS.md) (besoins B1 à B43). En cas de divergence, ces trois fichiers font foi.
 
 Rappel : **validé en jeu** : la lecture de la minimap (`/hr probe`, `blink world`, `watch`), la calibration herbes et minerais (F47), la projection des points sur la minimap (F46), la mesure de la zone de réponse d'un blip (F65, herbes), le tracé de la carte du monde (F11), les événements de cueillette (F68, en partie) et la fenêtre de stats (F72, en partie : durée, total, prix). **Le reste est testé hors jeu seulement.** « Hors jeu » = test par script ou faux environnement, déjà fait (`python3 -I tools/test_addon.py`).
 
@@ -27,7 +27,7 @@ Rappel : **validé en jeu** : la lecture de la minimap (`/hr probe`, `blink worl
 | F59 | Base de minerais GatherMate (8 920 points) | Catégorie à part `HerbRoute_OreData` (D18) | Données et routes | Voir F16 |
 | F69 | Case « messages dans le chat » | `/hr chat [on\|off]` : messages automatiques coupés, réponses aux commandes conservées (D38) | Oui | Case décochée : plus de message de départ ni d'avertissement |
 | F70 | Recherche de région par lettres | Champ dans la liste, lettres dans n'importe quel ordre, occurrences comptées (D39) | Règle de correspondance | Saisie de « SOS », touche Entrée, « No match » |
-| F72 | Fenêtre de stats (D43 à D46, D52) | 262 × 354, 18 lignes, `/hr stats` ; sections « Gathering » et « Kills (mob loot) » (case activée par défaut), compteurs, prix d'Auctionator mémorisés sinon marchand, qualité lue dans le lien, `/hr stats debug` | Butin, prix, repli par les sacs, kills (40 objets) | `/hr stats probe`, `/hr stats debug` après un combat, case Kills, Reset, position mémorisée |
+| F72 | Fenêtre de stats (D43 à D46, D52, D58, D59) | 262 × 354, 18 lignes, `/hr stats` ; sections « Gathering » et « Kills (mob loot) » (case activée par défaut), compteurs, prix d'Auctionator mémorisés sinon marchand, qualité lue dans le lien, `/hr stats debug` | Butin, prix, repli par les sacs, kills (44 objets), butin arrivé après la fermeture de la fenêtre de butin, messages écartés | `/hr stats probe`, `/hr stats debug` après un combat, case Kills, Reset, position mémorisée ; Demonsage et Death Lotus dans « Gathering » (R54) |
 | F73 | Client français (D47) | Table de 43 régions de mémoire, deux langues acceptées, accents ignorés, nom de minerai du client | Client simulé | `/hr debug` sur un client français (régions non résolues), `/hr ores <région>: <minerai>` ; `/hr ores copper` (nom partiel, R49 corrigé) |
 | F74 | Vue Item (D48) | Plusieurs objets, régions classées par points, recherche | Classement, sélection, route | Rendu de la liste, recherche, Generate |
 | F75 | Menu View et vue Value (D49) | Prix × points, deux listes de 4 lignes | Prix, classement, vue | Défilement des deux listes, classement des zones ; les prix d'Auctionator et l'affichage de la vue sont observés en jeu (2026-12-07) |

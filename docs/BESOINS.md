@@ -52,6 +52,7 @@ Le tracé actuel (carte du monde et minimap) montre **tous les emplacements poss
 | B40 | **Fenêtre Sessions** : chaque route de 10 minutes ou plus avec de l'or est enregistrée (date, zone, catégorie, durée, or des cueillettes et des bêtes, objets principaux) et gardée 7 jours ; vue List et vue Average par zone (nombre de sessions, durée moyenne, or par heure) avec filtres All / Herbs / Ores et bouton « Use in main window » | Demande du joueur (livré : F78, D54) |
 | B41 | **Enregistrer avec confirmation** : au Stop manuel et au Reset, un cadre Yes / No propose d'enregistrer la session ; fin de route et nouvelle route enregistrent seules ; sans réponse, la session est enregistrée | Demande du joueur (livré : F79, D55, D56) |
 | B42 | **Boutons Sessions et Stats dans la barre de titre** : Sessions à gauche, Stats à droite, tenant dans le bandeau « HerbRoute » | Demande du joueur (livré : F80, D57) |
+| B43 | **Compter les herbes bonus dans les stats** : le Demonsage et le Death Lotus reçus pendant une cueillette doivent apparaître dans « Gathering » | Demande du joueur (D58, D59 livrés hors jeu, à observer en jeu) |
 
 ## 3. Faits établis
 - Les points jaunes du pistage sont dessinés par le moteur, pas par des cadres Lua : un add-on ne peut pas les parcourir. Selon un commentaire de la page [GatherMate2](https://www.wowace.com/projects/gathermate2?page=47), les add-ons ne peuvent pas les voir.
