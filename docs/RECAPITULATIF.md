@@ -39,6 +39,7 @@ Rappel : **validé en jeu** : la lecture de la minimap (`/hr probe`, `blink worl
 | F81 | Clic sur une session (D60) | Ses stats figées dans la fenêtre de stats, en lecture seule, « Back to live » | Aucun (clic non rejoué) | Rendu, bouton Back to live |
 | F82 | Route mixte herbes + minerais (D61) | Case Both, coût de bascule 0 à 20, `/hr switchcost` | Aucun (pistage) | Route sur Mount Hyjal, nombre de bascules, coût réel d'une bascule |
 | F83 | Alerte de changement de pistage (D62) | Haut de l'écran, clic gauche, distance réglable, ou changement automatique | Aucun (affichage) | Position, clic, combat |
+| F84 | Stats d'une route mixte (D64) | Sous-sections Herbs et Ores dans Gathering, sous-total de chacune | Aucun (rendu) | Rendu, classement des minerais |
 
 ## 2. Sondes de diagnostic (`/hr probe`)
 | Réf. | Fonctionnalité | Choix de conception | État | Tests à faire en jeu |
