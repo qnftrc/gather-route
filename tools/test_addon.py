@@ -2167,6 +2167,7 @@ do
   assert(#list == 3 and #HR.db.sessions == 3, "sessions of more than 7 days are dropped")
   assert(list[1].region == "Badlands" and list[3].at < list[2].at, "newest first")
   assert(#HR.SessionsList("herbs") == 2 and #HR.SessionsList("ores") == 1)
+  assert(#HR.SessionsList("both") == 0)
   local avg = HR.SessionsAverage()
   assert(#avg == 2 and avg[1].region == "Ashenvale" and avg[1].n == 2 and avg[1].avg == 1200, "count and mean duration")
   assert(math.abs(avg[1].perHour - 50000 / 2400 * 3600) < 1e-6, "gold per hour is total gold over total time")
@@ -2300,6 +2301,30 @@ do
     SlashCmdList.HERBROUTE("switchauto off"); assert(HR.db.switchAuto == false)
     HR.db.switchCost, HR.db.alertDist = 3, 60
     io.write("MIXED ROUTE OK\n")
+  end
+
+  do
+    local region = "Stranglethorn Vale"
+    HR:StopRoute(true)
+    assert(HR:UseZone(region, "both") == true, "a zone with data opens in Both")
+    local f = HR.UIFrame()
+    assert(f.category == "both" and HR.db.category == "both" and f.mode == "region")
+    local names = HR:GetHerbs(region, "both")
+    assert(#names == #HR:GetHerbs(region, "herbs") + #HR:GetHerbs(region, "ores") and #names > 1, "the list holds herbs then ores")
+    local shown = 0
+    for _, row in ipairs(f.rows) do if row:IsShown() then shown = shown + 1 end end
+    assert(shown == #names, "one row per herb and ore")
+    assert(HR.UIHeight("region", true, "both") == 752 and HR.UIHeight("region", true, "herbs") == 672 and HR.UIHeight("region", false, "both") == 420)
+    local a, b = HR:GetHerbs(region, "herbs")[1], HR:GetHerbs(region, "ores")[1]
+    assert(HR:CountPoints(region, a, "both") == HR:CountPoints(region, a, "herbs") and HR:CountPoints(region, b, "both") == HR:CountPoints(region, b, "ores"))
+    HR.UIGenerate(); RunTimers()
+    assert(HR.route and HR.route.category == "both", "the window starts a mixed route")
+    HR:StopRoute(true)
+    HR:SetBrowseMode("item")
+    assert(f.category == "herbs", "item and value views are single-category")
+    HR.db.browse = "region"; HR:SetBrowseMode("region")
+    assert(#HR:GetRegions("both") >= #HR:GetRegions("herbs"))
+    io.write("MIXED UI OK\n")
   end
 end
 ''')

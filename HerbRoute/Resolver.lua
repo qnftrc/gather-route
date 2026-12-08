@@ -55,7 +55,21 @@ local function mergeNeighbours(data, tol)
 end
 HR.MergeNeighbours = mergeNeighbours
 
+HR.categories.both = {data = {}, label = "Herbs + Ores", item = "plant or ore", spell = 2383, spellName = "Find Herbs / Find Minerals"}
+
+local function unionRegions(a, b)
+    local seen, list = {}, {}
+    for _, l in ipairs({a, b}) do
+        for _, name in ipairs(l) do
+            if not seen[name] then seen[name] = true list[#list + 1] = name end
+        end
+    end
+    table.sort(list)
+    return list
+end
+
 HR.categoryRegions = {herbs = sortedRegions(HR.categories.herbs.data), ores = sortedRegions(HR.categories.ores.data)}
+HR.categoryRegions.both = unionRegions(HR.categoryRegions.herbs, HR.categoryRegions.ores)
 
 HR.regionNames = {}
 do
@@ -85,6 +99,11 @@ function HR:GetRegions(category)
 end
 
 function HR:GetHerbs(region, category)
+    if category == "both" then
+        local list = self:GetHerbs(region, "herbs")
+        for _, name in ipairs(self:GetHerbs(region, "ores")) do list[#list + 1] = name end
+        return list
+    end
     local list = {}
     local data = self:DataFor(category)[region]
     if data then
@@ -127,6 +146,9 @@ function HR:RankRegions(category, items)
 end
 
 function HR:CountPoints(region, herb, category)
+    if category == "both" then
+        return self:CountPoints(region, herb, "herbs") + self:CountPoints(region, herb, "ores")
+    end
     local data = self:DataFor(category)
     local pts = data[region] and data[region][herb]
     return pts and #pts or 0

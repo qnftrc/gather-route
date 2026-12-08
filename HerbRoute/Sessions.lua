@@ -300,6 +300,7 @@ local function build()
         all = small("All", 46, 10, -48, function() setFilter(nil) end),
         herbs = small("Herbs", 56, 60, -48, function() setFilter("herbs") end),
         ores = small("Ores", 50, 120, -48, function() setFilter("ores") end),
+        both = small("Mixed", 56, 174, -48, function() setFilter("both") end),
     }
     win.header = newRow(win, "Frame")
     win.header:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -70)
@@ -339,7 +340,7 @@ end
 function HR:InitSessions()
     local st = settings()
     view = st.view == "average" and "average" or "list"
-    filter = (st.filter == "herbs" or st.filter == "ores") and st.filter or nil
+    filter = (st.filter == "herbs" or st.filter == "ores" or st.filter == "both") and st.filter or nil
     self:SessionsFlush()
     self:SessionsPurge()
     if st.shown then self:ToggleSessions(true) end

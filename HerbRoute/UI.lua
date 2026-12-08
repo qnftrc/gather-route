@@ -58,6 +58,12 @@ end
 local function fillHerbs(region)
     local herbs = HR:GetHerbs(region, ui.category)
     local saved = (ui.category == "ores" and HR.db.ores or HR.db.herbs)[region] or {}
+    if ui.category == "both" then
+        saved = {}
+        for _, c in ipairs({"herbs", "ores"}) do
+            for name, on in pairs(HR.db[c][region] or {}) do if on then saved[name] = true end end
+        end
+    end
     for i, herb in ipairs(herbs) do
         local row = getRow(i)
         row:SetScript("OnClick", updateHerbCount)
@@ -239,8 +245,8 @@ local function optionsShown()
     return HR.db.optionsShown == true
 end
 
-function HR.UIHeight(mode, shown)
-    return (shown and 672 or 420) + (mode == "value" and 10 or 0)
+function HR.UIHeight(mode, shown, category)
+    return (shown and 672 or 420) + (mode == "value" and 10 or 0) + (shown and category == "both" and 80 or 0)
 end
 
 local function applyLayout()
@@ -249,7 +255,8 @@ local function applyLayout()
     ui.lower:SetPoint("TOPLEFT", ui, "TOPLEFT", 0, -(296 + (value and 10 or 0)))
     for _, w in ipairs(ui.optionWidgets) do w:SetShown(optionsShown()) end
     ui.optionsButton:SetText(optionsShown() and "Options -" or "Options +")
-    ui:SetHeight(HR.UIHeight(ui.mode, optionsShown()))
+    for _, w in ipairs(ui.mixedWidgets) do w:SetShown(optionsShown() and ui.category == "both") end
+    ui:SetHeight(HR.UIHeight(ui.mode, optionsShown(), ui.category))
 end
 
 local function priceText(e)
@@ -530,7 +537,9 @@ local function setCategory(category)
     HR.db.category = category
     ui.catHerbs:SetChecked(category == "herbs")
     ui.catOres:SetChecked(category == "ores")
-    ui.isolate.label:SetText("Keep only " .. HR.categories[category].spellName .. " tracking during a route")
+    ui.catBoth:SetChecked(category == "both")
+    ui.isolate.label:SetText(category == "both" and "Keep only the tracking of the next point during a route"
+        or ("Keep only " .. HR.categories[category].spellName .. " tracking during a route"))
     local region = ui.region
     if not region or not hasData(region, category) then
         local current = HR:GetCurrentRegion()
@@ -557,9 +566,13 @@ local function build()
     ui.rows = {}
 
     ui.regionLabel = label(ui, "Region", "TOPLEFT", 16, -34)
-    ui.catHerbs = check(ui, "Herbs", 96, -30, function() setCategory("herbs") end)
-    ui.catOres = check(ui, "Ores", 166, -30, function() setCategory("ores") end)
-    ui.viewButton = button(ui, "View: Region", 116, "TOPRIGHT", -16, -29, function()
+    ui.catHerbs = check(ui, "Herbs", 70, -30, function() setCategory("herbs") end)
+    ui.catOres = check(ui, "Ores", 128, -30, function() setCategory("ores") end)
+    ui.catBoth = check(ui, "Both", 184, -30, function()
+        ui.mode, HR.db.browse = "region", "region"
+        setCategory("both")
+    end)
+    ui.viewButton = button(ui, "View: Region", 100, "TOPRIGHT", -16, -29, function()
         ui.viewMenu:SetShown(not ui.viewMenu:IsShown())
     end)
     ui.regionButton = button(ui, "", 348, "TOPLEFT", 16, -52, function()
@@ -594,10 +607,15 @@ local function build()
 
     ui.lower = CreateFrame("Frame", nil, ui)
     ui.lower:SetPoint("TOPLEFT", ui, "TOPLEFT", 0, -296)
-    ui.lower:SetSize(380, 320)
+    ui.lower:SetSize(380, 400)
     ui.optionWidgets = {}
+    ui.mixedWidgets = {}
     local function option(w)
         ui.optionWidgets[#ui.optionWidgets + 1] = w
+        return w
+    end
+    local function mixedOption(w)
+        ui.mixedWidgets[#ui.mixedWidgets + 1] = w
         return w
     end
 
@@ -687,6 +705,36 @@ local function build()
     end)
     ui.slider = slider
 
+    local function newSlider(y, lo, hi)
+        local s = mixedOption(CreateFrame("Slider", nil, ui.lower, "OptionsSliderTemplate"))
+        s:SetPoint("TOPLEFT", ui.lower, "TOPLEFT", 150, y)
+        s:SetSize(210, 16)
+        s:SetMinMaxValues(lo, hi)
+        s:SetValueStep(1)
+        s:SetObeyStepOnDrag(true)
+        if s.Low then s.Low:SetText("") end
+        if s.High then s.High:SetText("") end
+        if s.Text then s.Text:SetText("") end
+        return s
+    end
+    ui.switchAuto = mixedOption(check(ui.lower, "Switch tracking automatically (off: alert)", 12, -306, function(self)
+        HR.db.switchAuto = self:GetChecked() and true or false
+        ui.alertSlider:SetEnabled(not HR.db.switchAuto)
+        HR:MixedUpdate()
+    end))
+    ui.costText = mixedOption(label(ui.lower, "", "TOPLEFT", 16, -338))
+    ui.costSlider = newSlider(-340, 0, 20)
+    ui.costSlider:SetScript("OnValueChanged", function(_, value)
+        HR.db.switchCost = math.floor(value + 0.5)
+        ui.costText:SetText(("Switch cost: %d"):format(HR.db.switchCost))
+    end)
+    ui.alertText = mixedOption(label(ui.lower, "", "TOPLEFT", 16, -366))
+    ui.alertSlider = newSlider(-368, 10, 150)
+    ui.alertSlider:SetScript("OnValueChanged", function(_, value)
+        HR.db.alertDist = math.floor(value + 0.5)
+        ui.alertText:SetText(("Alert at: %d yd"):format(HR.db.alertDist))
+    end)
+
     ui.generate = button(ui, "Generate", 100, "BOTTOMLEFT", 16, 40, function() HR.UIGenerate() end)
     function HR.UIGenerate()
         local mode = ui.mode
@@ -733,6 +781,10 @@ local function build()
         ui.combat:SetChecked(HR.db.verifyCombat == true)
         ui.chat:SetChecked(HR.db.chat ~= false)
         ui.slider:SetValue(HR.db.radius)
+        ui.switchAuto:SetChecked(HR.db.switchAuto == true)
+        ui.costSlider:SetValue(HR.db.switchCost or 3)
+        ui.alertSlider:SetValue(HR.db.alertDist or 60)
+        ui.alertSlider:SetEnabled(HR.db.switchAuto ~= true)
         if not dirty then fillPosition() end
         HR:UpdateUI()
     end)
@@ -745,6 +797,7 @@ local function build()
     end
     ui.region = region
     ui.mode = (HR.db.browse == "item" or HR.db.browse == "value") and HR.db.browse or "region"
+    if ui.category == "both" then ui.mode = "region" end
     setCategory(ui.category)
 end
 
@@ -838,6 +891,7 @@ end
 function HR:SetBrowseMode(mode)
     if not ui then build() end
     ui.mode = (mode == "item" or mode == "value") and mode or "region"
+    if ui.mode ~= "region" and ui.category == "both" then setCategory("herbs") end
     HR.db.browse = ui.mode
     applyMode()
 end
@@ -882,5 +936,5 @@ function HR:SetOptionsShown(shown)
     if not ui then build() end
     HR.db.optionsShown = shown and true or false
     applyLayout()
-    return HR.UIHeight(ui.mode, HR.db.optionsShown)
+    return HR.UIHeight(ui.mode, HR.db.optionsShown, ui.category)
 end
