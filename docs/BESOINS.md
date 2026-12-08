@@ -49,6 +49,9 @@ Le tracé actuel (carte du monde et minimap) montre **tous les emplacements poss
 | B37 | **Fenêtre plus courte** : un bouton Options qui cache ou montre les cases, à droite de « My position », fenêtre élargie à 380 ; messages du chat désactivés par défaut | Demande du joueur (livré : F76, D50) |
 | B38 | **Données de Mount Hyjal** : récupérer sur Wowhead Forever les herbes et gisements de la zone (Black Lotus, Marefoil, Hyjal Silphium, Heavy Thorium Vein, et les points manquants des autres) ; Shen'dralas abandonnée | Demande du joueur (livré : F77, D51) |
 | B39 | **Fenêtre de stats comme celle de SkinRoute** : section « Kills (mob loot) » avec case activée par défaut, compteurs, taille de SkinRoute | Demande du joueur (livré : F72, D52) |
+| B40 | **Fenêtre Sessions** : chaque route de 10 minutes ou plus avec de l'or est enregistrée (date, zone, catégorie, durée, or des cueillettes et des bêtes, objets principaux) et gardée 7 jours ; vue List et vue Average par zone (nombre de sessions, durée moyenne, or par heure) avec filtres All / Herbs / Ores et bouton « Use in main window » | Demande du joueur (livré : F78, D54) |
+| B41 | **Enregistrer avec confirmation** : au Stop manuel et au Reset, un cadre Yes / No propose d'enregistrer la session ; fin de route et nouvelle route enregistrent seules ; sans réponse, la session est enregistrée | Demande du joueur (livré : F79, D55, D56) |
+| B42 | **Boutons Sessions et Stats dans la barre de titre** : Sessions à gauche, Stats à droite, tenant dans le bandeau « HerbRoute » | Demande du joueur (livré : F80, D57) |
 
 ## 3. Faits établis
 - Les points jaunes du pistage sont dessinés par le moteur, pas par des cadres Lua : un add-on ne peut pas les parcourir. Selon un commentaire de la page [GatherMate2](https://www.wowace.com/projects/gathermate2?page=47), les add-ons ne peuvent pas les voir.

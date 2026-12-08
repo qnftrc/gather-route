@@ -26,7 +26,7 @@ Lecture : de gauche à droite, le parcours d'un joueur qui récolte ; de haut en
 | Tranche | Histoires |
 |---|---|
 | **Essentiel** | 🟦 Mode Suivi : un waypoint à la fois, arrivée automatique (F6) · 🟦 Skip, Stop, retrait externe (F8) |
-| **Confort** | 🟦 Touches clavier et bouton Skip à l'écran (F53) · 🟦 Case pour couper les messages de l'add-on dans le chat, `/hr chat` (F69) · 🟦 Bouton Options, cases masquées par défaut, messages du chat désactivés par défaut (F76) · 🟦 Distance d'arrivée réglable (F10) · 🟦 Fenêtre de stats : durée, butin des cueillettes et des bêtes, estimation en or avec les prix d'Auctionator mémorisés, `/hr stats` (F72) |
+| **Confort** | 🟦 Touches clavier et bouton Skip à l'écran (F53) · 🟦 Case pour couper les messages de l'add-on dans le chat, `/hr chat` (F69) · 🟦 Bouton Options, cases masquées par défaut, messages du chat désactivés par défaut (F76) · 🟦 Distance d'arrivée réglable (F10) · 🟦 Fenêtre de stats : durée, butin des cueillettes et des bêtes, estimation en or avec les prix d'Auctionator mémorisés, `/hr stats` (F72) · 🟦 Fenêtre Sessions : routes de 10 minutes ou plus gardées 7 jours, vues List et Average (nombre de sessions, durée moyenne, or par heure), `/hr sessions` (F78) · 🟦 Cadre Yes / No au Stop manuel et au Reset (F79) · 🟦 Boutons Sessions et Stats dans la barre de titre (F80) |
 
 ### 4. Voir la route
 | Tranche | Histoires |
@@ -61,7 +61,7 @@ Archivée : voir [archives/STORY_MAP_DIAGNOSTIC.md](archives/STORY_MAP_DIAGNOSTI
 | Tranche | Contenu |
 |---|---|
 | **Validé en jeu** | Lecture et sondage par la minimap (F34, F36, F38), calibration herbes et minerais (F47), projection des points (F46), `/hr probe` (F20), diagnostic `/hr map`, tracé de la carte du monde (F11) |
-| **Livré, à tester en jeu** | Génération et suivi de route (F1 à F6, F8), fenêtre (F10), touches et bouton Skip (F53), tracé de la minimap (F12), vérification du point courant et en avance (F39, F49), retrait des minerais (F52), isolement du pistage (F21), `/hr reroute` (F55), `/hr revive` (F60), `/hr nearest` (F61), sondage par proximité (F62), positifs ambigus (F63), recontrôle à 110 yd (F66), sondes en combat (F67), cueillette (F68), messages (F69), recherche de région (F70), croix rouges (F71), fenêtre de stats (F72), client français (F73), vue Item (F74), menu View et vue Value (F75), bouton Options (F76), données de Mount Hyjal (F77), `/hr merge` (F54), bases de minerais (F16, F51) |
+| **Livré, à tester en jeu** | Génération et suivi de route (F1 à F6, F8), fenêtre (F10), touches et bouton Skip (F53), tracé de la minimap (F12), vérification du point courant et en avance (F39, F49), retrait des minerais (F52), isolement du pistage (F21), `/hr reroute` (F55), `/hr revive` (F60), `/hr nearest` (F61), sondage par proximité (F62), positifs ambigus (F63), recontrôle à 110 yd (F66), sondes en combat (F67), cueillette (F68), messages (F69), recherche de région (F70), croix rouges (F71), fenêtre de stats (F72), client français (F73), vue Item (F74), menu View et vue Value (F75), bouton Options (F76), données de Mount Hyjal (F77), fenêtre Sessions (F78), cadre Yes / No (F79), boutons de la barre de titre (F80), `/hr merge` (F54), bases de minerais (F16, F51) |
 | **Idées** | F25, F29, F31, F32, F33, F44 |
 | **Hors périmètre ou annulé** | F40, F41, F42, F43 · relief (B13) · F56, F57, F58 · F64 |
 

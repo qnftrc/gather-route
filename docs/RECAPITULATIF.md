@@ -1,6 +1,6 @@
 # Récapitulatif : choix de conception et tests à faire
 
-Synthèse de [FONCTIONNALITES.md](FONCTIONNALITES.md), [JOURNAL.md](JOURNAL.md) (décisions D1 à D52, risques R1 à R51) et [BESOINS.md](BESOINS.md) (besoins B1 à B39). En cas de divergence, ces trois fichiers font foi.
+Synthèse de [FONCTIONNALITES.md](FONCTIONNALITES.md), [JOURNAL.md](JOURNAL.md) (décisions D1 à D57, risques R1 à R53) et [BESOINS.md](BESOINS.md) (besoins B1 à B42). En cas de divergence, ces trois fichiers font foi.
 
 Rappel : **validé en jeu** : la lecture de la minimap (`/hr probe`, `blink world`, `watch`), la calibration herbes et minerais (F47), la projection des points sur la minimap (F46), la mesure de la zone de réponse d'un blip (F65, herbes), le tracé de la carte du monde (F11), les événements de cueillette (F68, en partie) et la fenêtre de stats (F72, en partie : durée, total, prix). **Le reste est testé hors jeu seulement.** « Hors jeu » = test par script ou faux environnement, déjà fait (`python3 -I tools/test_addon.py`).
 
@@ -33,6 +33,9 @@ Rappel : **validé en jeu** : la lecture de la minimap (`/hr probe`, `blink worl
 | F75 | Menu View et vue Value (D49) | Prix × points, deux listes de 4 lignes | Prix, classement, vue | Défilement des deux listes, classement des zones ; les prix d'Auctionator et l'affichage de la vue sont observés en jeu (2026-12-07) |
 | F76 | Bouton Options (D50) | Masqué par défaut, largeur 380, chat désactivé par défaut avec migration | Visibilité des cadres, migration | Première ouverture sans lignes superposées, bouton Options, chat désactivé |
 | F77 | Données de zone Wowhead (D51) | Export console + fusion, fichiers séparés, `--only-region` | Outil sur faux export | Routes de Mount Hyjal (Black Lotus, Marefoil, Hyjal Silphium, Heavy Thorium Vein), prix de ces objets dans la vue Value, positions sur la minimap |
+| F78 | Fenêtre Sessions (D54) | `/hr sessions`, routes de 10 minutes ou plus gardées 7 jours, List et Average (#, Avg, or par heure), filtres, « Use in main window » | Seuil, purge, moyennes pondérées, filtres, `UseZone` | Rendu, colonnes, noms longs, infobulle, clic sur une ligne |
+| F79 | Cadre Yes / No (D55, D56) | Au Stop manuel et au Reset ; enregistrement automatique à la fin de route et au remplacement ; sans réponse enregistré ; sans `StaticPopup` | Yes, No, sans réponse, rechargement, Reset | Affichage du cadre ; disparition de l'alerte `ADDON_ACTION_FORBIDDEN` au changement de layer (R52) |
+| F80 | Boutons de la barre de titre (D57) | Sessions à gauche, Stats à droite, 14 de haut, petite police | Aucun (position) | Tiennent-ils dans le bandeau, texte lisible |
 
 ## 2. Sondes de diagnostic (`/hr probe`)
 | Réf. | Fonctionnalité | Choix de conception | État | Tests à faire en jeu |

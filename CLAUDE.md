@@ -44,16 +44,17 @@ HerbRoute/
   Verify.lua         vérification du prochain waypoint sur la minimap (/hr verify)
   Gather.lua         événements de cueillette : vague de ressondage, point cueilli (/hr gather)
   Stats.lua          fenêtre de stats : durée, butin des cueillettes et des bêtes, or, prix d'Auctionator (/hr stats)
+  Sessions.lua       fenêtre Sessions (/hr sessions) : routes de 10 minutes ou plus gardées 7 jours, vues List et Average, cadre Yes / No « Save this session? » (D54 à D56)
   UI.lua             fenêtre (région, herbes, départ, mode, rayon, boutons)
 tools/               génération des données et tests (voir tools/README.md)
 ```
-Ordre de chargement (toc) : Data (HerbData, HerbDataGatherMate, HerbDataWowheadZones, OreDataGatherMate, OreDataWowhead puis OreDataWowheadZones), Core, Locale, Tracking, Resolver, MinimapUtil, RouteMath, Runner, Overlay, Probe, Verify, Gather, Stats, UI. Le namespace partagé est la table `HR` (2e valeur de `...`), exposée aussi en global `HerbRoute`.
+Ordre de chargement (toc) : Data (HerbData, HerbDataGatherMate, HerbDataWowheadZones, OreDataGatherMate, OreDataWowhead puis OreDataWowheadZones), Core, Locale, Tracking, Resolver, MinimapUtil, RouteMath, Runner, Overlay, Probe, Verify, Gather, Stats, Sessions, UI. Le namespace partagé est la table `HR` (2e valeur de `...`), exposée aussi en global `HerbRoute`.
 
 ## Vérification
 Voir `tools/README.md`. Résumé : `tools/test_math.py` compare `RouteMath.lua` au JS du planner (4 cas, identiques) ; `tools/test_addon.py` exécute Core/Resolver/Runner/Overlay/UI sur un faux environnement WoW/TomTom (lupa).
 
 ## État et risques
-- **Validé en jeu** (le joueur a lancé l'add-on) : lecture de la minimap par `/hr probe`, calibration des sondes (herbes et minerais), projection des points sur la minimap (décalage de 3 unités, échelle 1,01), tracé de la carte du monde, prix d'Auctionator dans les stats et la vue Value. **Seulement testé hors jeu** : génération et suivi de route, fenêtre, vérification et retrait en route, `/hr reroute`, `/hr merge`, touches et bouton Skip, tracé de la minimap. Garder `/console scriptErrors 1` pour les essais.
+- **Validé en jeu** (le joueur a lancé l'add-on) : lecture de la minimap par `/hr probe`, calibration des sondes (herbes et minerais), projection des points sur la minimap (décalage de 3 unités, échelle 1,01), tracé de la carte du monde, prix d'Auctionator dans les stats et la vue Value. **Seulement testé hors jeu** : génération et suivi de route, fenêtre, vérification et retrait en route, `/hr reroute`, `/hr merge`, touches et bouton Skip, tracé de la minimap, fenêtre Sessions et cadre Yes / No (F78, F79), boutons de la barre de titre (F80). Alerte `ADDON_ACTION_FORBIDDEN` au changement de layer (R52) : cause non établie, voir le journal du 2026-12-07. Garder `/console scriptErrors 1` pour les essais.
 - Les clés de région sont anglaises ; un client français passe par la table de `Locale.lua` (de mémoire, non vérifiée), sinon `/hr setmap`.
 - Le client est passé au build 71037 (patch du 21 novembre) : la calibration (`/hr verify calibrate`, `calibrate ores`) est à refaire après chaque changement de build (D14, R45).
 - Noms de templates UI utilisés (`BasicFrameTemplateWithInset`, `UICheckButtonTemplate`, `UIPanelButtonTemplate`, `InputBoxTemplate`, `OptionsSliderTemplate`, `UIPanelScrollFrameTemplate`) supposés présents sur ce client.
