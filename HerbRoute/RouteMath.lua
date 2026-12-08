@@ -14,7 +14,21 @@ local function distance(a, b)
 end
 M.distance = distance
 
-function M.nearest(points, start, tick)
+local function edge(a, b, cost)
+    local d = distance(a, b)
+    if cost and cost > 0 and a.cat and b.cat and a.cat ~= b.cat then d = d + cost end
+    return d
+end
+
+function M.switches(route)
+    local n = 0
+    for i = 2, #route do
+        if route[i].cat and route[i - 1].cat and route[i].cat ~= route[i - 1].cat then n = n + 1 end
+    end
+    return n
+end
+
+function M.nearest(points, start, tick, cost)
     local n = #points
     local used, route = {}, {}
     local cur = start
@@ -22,7 +36,7 @@ function M.nearest(points, start, tick)
         local best, d = nil, math.huge
         for i = 1, n do
             if not used[i] then
-                local dd = distance(cur, points[i])
+                local dd = edge(cur, points[i], cost)
                 if dd < d then d, best = dd, i end
             end
         end
@@ -34,7 +48,7 @@ function M.nearest(points, start, tick)
     return route
 end
 
-function M.improve(route, start, tick)
+function M.improve(route, start, tick, cost)
     local n = #route
     if n < 3 then return route end
     local maxPass = n > 1800 and 1 or (n > 700 and 2 or 5)
@@ -46,8 +60,8 @@ function M.improve(route, start, tick)
             local jmax = math.min(n, i + window - 1)
             for j = i + 1, jmax do
                 local after = j < n and route[j + 1] or nil
-                local old = distance(before, route[i]) + (after and distance(route[j], after) or 0)
-                local new = distance(before, route[j]) + (after and distance(route[i], after) or 0)
+                local old = edge(before, route[i], cost) + (after and edge(route[j], after, cost) or 0)
+                local new = edge(before, route[j], cost) + (after and edge(route[i], after, cost) or 0)
                 if new + 1e-9 < old then
                     local a, b = i, j
                     while a < b do
@@ -73,6 +87,6 @@ function M.pathLength(route, start)
     return sum
 end
 
-function M.solve(points, start, tick)
-    return M.improve(M.nearest(points, start, tick), start, tick)
+function M.solve(points, start, tick, cost)
+    return M.improve(M.nearest(points, start, tick, cost), start, tick, cost)
 end

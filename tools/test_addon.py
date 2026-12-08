@@ -2207,6 +2207,23 @@ do
   assert(HR.StatsViewing() == nil and not HR.StatsText().names:find("Silverleaf"), "back to live")
   HR.db.sessions = {}
   io.write("SESSIONS OK\n")
+
+  local function mixed()
+    local pts, seed = {}, 7
+    local function rnd() seed = (seed * 1103515245 + 12345) % 2147483648 return seed / 2147483648 * 100 end
+    for i = 1, 120 do pts[#pts + 1] = {x = rnd(), y = rnd(), cat = i % 2 == 0 and "herbs" or "ores", herb = "p" .. i} end
+    return pts
+  end
+  local start0 = {x = 50, y = 50}
+  local plain, zero = HR.Math.solve(mixed(), start0), HR.Math.solve(mixed(), start0, nil, 0)
+  for i = 1, #plain do assert(plain[i].herb == zero[i].herb, "cost 0 keeps the planner order") end
+  local cheap, dear = HR.Math.solve(mixed(), start0, nil, 3), HR.Math.solve(mixed(), start0, nil, 10)
+  assert(#cheap == 120 and #dear == 120)
+  assert(HR.Math.switches(dear) < HR.Math.switches(cheap) and HR.Math.switches(cheap) < HR.Math.switches(zero), "a higher switch cost gives fewer tracking switches")
+  assert(HR.Math.pathLength(dear, start0) > HR.Math.pathLength(zero, start0), "fewer switches cost a longer path")
+  local nocat = {{x = 1, y = 1}, {x = 2, y = 2}}
+  assert(HR.Math.switches(nocat) == 0)
+  io.write("MIXED MATH OK\n")
 end
 ''')
 
