@@ -154,7 +154,7 @@ local function cells(i)
         local rows = HR.SessionsList(filter)
         local e = rows[i]
         if not e then return nil end
-        out = {date("%m/%d", e.at), HR.RegionLabel(e.region), e.category == "ores" and "O" or "H", minutes(e.duration), short((e.gather or 0) + (e.kills or 0))}
+        out = {date("%m/%d", e.at), HR.RegionLabel(e.region), e.category == "ores" and "O" or (e.category == "both" and "M" or "H"), minutes(e.duration), short((e.gather or 0) + (e.kills or 0))}
         local tip = {}
         for _, it in ipairs(e.items or {}) do tip[#tip + 1] = ("%s x%d"):format(it.name, it.count) end
         return out, e.region, e.category, table.concat(tip, ", "), e

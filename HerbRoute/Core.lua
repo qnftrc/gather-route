@@ -6,6 +6,9 @@ local defaults = {
     herbs = {},
     ores = {},
     category = "herbs",
+    switchCost = 3,
+    switchAuto = false,
+    alertDist = 60,
     radius = 15,
     showMap = true,
     showMinimap = true,
@@ -144,6 +147,7 @@ local function usage()
     HR:Print("/hr sessions - show or hide the sessions window: routes of 10 minutes or more kept for 7 days, with the number of sessions, the mean duration and the gold per hour of each zone")
     HR:Print("/hr gather [debug on|off] - a gathering starts: every point that may have respawned is probed again, during the channel (debug prints the spell events)")
     HR:Print("/hr ambiguity [on|off|marks on|marks off] - tell apart a positive read that comes from a neighbouring point; the spots still in doubt are marked in red on the map and the minimap (both on by default)")
+    HR:Print("/hr switchcost <0-20> | alertdist <10-150> | switchauto [on|off] - mixed route (herbs and ores): cost of a tracking switch in the route calculation, distance of the alert, automatic switch instead of the alert")
     HR:Print("/hr nearest [on|off] - the filled point nearest to you becomes the target, the route is recomputed on arrival (on by default)")
     HR:Print("/hr revive [on|off] - put points of the database that are no longer ahead in the route (reached, skipped, removed) back when they reappear on the minimap (on by default)")
     HR:Print("/hr reroute [on|off|now] - reorder the points ahead after points are removed (off by default)")
@@ -205,6 +209,15 @@ local function handleSlash(msg)
         HR:Print(("Ambiguous positives: %s (/hr ambiguity on|off), red marks %s (/hr ambiguity marks on|off), zone half-width %s, margin %.1f units; the route's own category only, the database is never changed. /hr probe zone measures the zone."):format(
             HR.db.ambiguity == false and "off" or "on", HR.db.ambiguityMarks == false and "off" or "on",
             half and ("%.1f units (%s)"):format(half, source) or "unknown", HR.AMB_MARGIN or 0))
+    elseif cmd == "switchcost" or cmd == "alertdist" then
+        local n = tonumber(rest)
+        local key, lo, hi = cmd == "switchcost" and "switchCost" or "alertDist", cmd == "switchcost" and 0 or 10, cmd == "switchcost" and 20 or 150
+        if n then HR.db[key] = math.max(lo, math.min(hi, math.floor(n + 0.5))) end
+        HR:Print(("%s: %d (%d to %d)."):format(cmd == "switchcost" and "Tracking switch cost of a mixed route (applies to the next route)" or "Tracking alert distance in yards", HR.db[key], lo, hi))
+    elseif cmd == "switchauto" then
+        local arg = rest:lower()
+        if arg == "on" or arg == "off" then HR.db.switchAuto = arg == "on" end
+        HR:Print("Tracking switch on a mixed route: " .. (HR.db.switchAuto and "automatic" or "alert (click to switch)") .. " (/hr switchauto on|off).")
     elseif cmd == "nearest" then
         local arg = rest:lower()
         if arg == "on" or arg == "off" then HR.db.nearest = arg == "on" end

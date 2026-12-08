@@ -9,8 +9,18 @@ function HR:InitRunner()
 end
 
 function HR:RouteChanged()
+    if self.MixedUpdate then self:MixedUpdate() end
     if self.UpdateUI then self:UpdateUI() end
     if self.UpdateOverlay then self:UpdateOverlay() end
+end
+
+-- The category of the point being targeted; a mixed route ("both") changes category along the way.
+function HR:RouteCategory(r)
+    r = r or self.route
+    if not r then return nil end
+    if r.category ~= "both" then return r.category end
+    local p = r.points[r.index]
+    return (p and p.cat) or "herbs"
 end
 
 function HR:IsRouteActive()
@@ -58,6 +68,7 @@ local function showCurrent(r)
         arrivaldistance = radius,
         callbacks = callbacks,
     })
+    if HR.MixedPoint then HR:MixedPoint() end
 end
 
 local function finish(self)
@@ -133,7 +144,7 @@ function HR:Reroute(fromCurrent)
     local co = coroutine.create(function()
         local copy = {}
         for i, p in ipairs(tail) do copy[i] = p end
-        return HR.Math.solve(copy, start, coroutine.yield)
+        return HR.Math.solve(copy, start, coroutine.yield, r.switchCost)
     end)
     local function step()
         if self.route ~= r then self.rerouting = false return end
@@ -383,9 +394,13 @@ function HR:StartRoute(region, mapID, points, start, length, category)
     }
     r.herbSet = {}
     for _, p in ipairs(points) do r.herbSet[p.herb] = true end
+    if r.category == "both" then
+        r.switchCost = self.db.switchCost
+        r.pool = {}
+    end
     self.route = r
     if self.StatsStart then self:StatsStart() end
-    self:IsolateTracking(r.category)
+    self:IsolateTracking(self:RouteCategory(r))
     showCurrent(r)
     self:StartVerify()
     self:Print(("%s: %d points, map distance %.1f."):format(HR.RegionLabel(region), #points, length))
@@ -402,10 +417,14 @@ function HR:GenerateRoute(region, herbs, start, category)
         return self:Print(region .. " is not resolved to a map. Try /hr debug.")
     end
 
+    local mixed = category == "both"
     local points = {}
-    for _, herb in ipairs(herbs) do
-        for _, p in ipairs(self:DataFor(category)[region][herb] or {}) do
-            points[#points + 1] = {x = p[1], y = p[2], herb = herb}
+    for _, c in ipairs(mixed and {"herbs", "ores"} or {category}) do
+        local data = self:DataFor(c)[region] or {}
+        for _, herb in ipairs(herbs) do
+            for _, p in ipairs(data[herb] or {}) do
+                points[#points + 1] = {x = p[1], y = p[2], herb = herb, cat = mixed and c or nil}
+            end
         end
     end
     if #points == 0 then return self:Print("No point to visit.") end
@@ -417,9 +436,19 @@ function HR:GenerateRoute(region, herbs, start, category)
 
     self.db.region = region
     self.db.category = category
-    local saved = category == "ores" and "ores" or "herbs"
-    self.db[saved][region] = {}
-    for _, herb in ipairs(herbs) do self.db[saved][region][herb] = true end
+    if mixed then
+        for _, c in ipairs({"herbs", "ores"}) do
+            local data = self:DataFor(c)[region] or {}
+            self.db[c][region] = {}
+            for _, herb in ipairs(herbs) do
+                if data[herb] then self.db[c][region][herb] = true end
+            end
+        end
+    else
+        local saved = category == "ores" and "ores" or "herbs"
+        self.db[saved][region] = {}
+        for _, herb in ipairs(herbs) do self.db[saved][region][herb] = true end
+    end
 
     self.genToken = (self.genToken or 0) + 1
     local token = self.genToken
@@ -427,7 +456,7 @@ function HR:GenerateRoute(region, herbs, start, category)
     self:RouteChanged()
 
     local co = coroutine.create(function()
-        return HR.Math.solve(points, start, coroutine.yield)
+        return HR.Math.solve(points, start, coroutine.yield, mixed and self.db.switchCost or nil)
     end)
     local function step()
         if token ~= HR.genToken then return end

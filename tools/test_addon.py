@@ -67,7 +67,7 @@ function WP() return waypoints end
 function Fire(uid) uid.callbacks.distance[15]("distance", uid, 15, 5, 20) end
 
 local ns = {}
-for _, f in ipairs({"Data/HerbData","Data/HerbDataGatherMate","Data/HerbDataWowheadZones","Data/OreDataGatherMate","Data/OreDataWowhead","Data/OreDataWowheadZones","Core","Locale","Tracking","Resolver","MinimapUtil","RouteMath","Runner","Overlay","Probe","Verify","Gather","Stats","Sessions","UI"}) do
+for _, f in ipairs({"Data/HerbData","Data/HerbDataGatherMate","Data/HerbDataWowheadZones","Data/OreDataGatherMate","Data/OreDataWowhead","Data/OreDataWowheadZones","Core","Locale","Tracking","Resolver","MinimapUtil","RouteMath","Runner","Overlay","Probe","Verify","Mixed","Gather","Stats","Sessions","UI"}) do
   local fh = assert(io.open("HerbRoute/"..f..".lua")); local src = fh:read("a"); fh:close()
   assert(load(src, f))("HerbRoute", ns)
 end
@@ -2224,6 +2224,83 @@ do
   local nocat = {{x = 1, y = 1}, {x = 2, y = 2}}
   assert(HR.Math.switches(nocat) == 0)
   io.write("MIXED MATH OK\n")
+
+  do
+    local region = "Stranglethorn Vale"
+    local function first(cat)
+      local names = {}
+      for name in pairs(HR:DataFor(cat)[region] or {}) do names[#names + 1] = name end
+      table.sort(names)
+      return names[1]
+    end
+    local herb, ore = first("herbs"), first("ores")
+    assert(herb and ore, "the test region needs a herb and an ore")
+    local act, calls, combat = {["Find Herbs"] = true}, {}, false
+    local savedMM, savedSpell, savedCombat = C_Minimap, C_Spell, InCombatLockdown
+    local types = {{"Find Herbs", 2383}, {"Find Minerals", 2580}}
+    C_Minimap = {
+      GetNumTrackingTypes = function() return #types end,
+      GetTrackingInfo = function(i) return {name = types[i][1], active = act[types[i][1]] or false, spellID = types[i][2]} end,
+      SetTracking = function(i, b)
+        calls[#calls + 1] = i .. (b and "+" or "-")
+        if b then for _, o in ipairs(types) do act[o[1]] = nil end end
+        act[types[i][1]] = b or nil
+      end,
+    }
+    C_Spell = {GetSpellName = function(id) return id == 2383 and "Find Herbs" or (id == 2580 and "Find Minerals") or nil end}
+    InCombatLockdown = function() return combat end
+    HR.db.isolateTracking = true; HR.db.trackingSnapshot = nil
+    HR.db.switchCost = 3; HR.db.switchAuto = false; HR.db.alertDist = 60
+    playerMap, px, py = 50, 0.5, 0.5
+    HR:StopRoute(true)
+    HR:GenerateRoute(region, {herb, ore}, {x = 50, y = 50}, "both"); RunTimers()
+    local r = HR.route
+    assert(r and r.category == "both" and r.switchCost == 3 and r.pool, "a mixed route starts")
+    local nh, no = 0, 0
+    for _, p in ipairs(r.points) do
+      assert(p.cat == "herbs" or p.cat == "ores", "point category")
+      if p.cat == "herbs" then nh = nh + 1 else no = no + 1 end
+    end
+    assert(nh == #HR:DataFor("herbs")[region][herb] and no == #HR:DataFor("ores")[region][ore], "both datasets are visited")
+    assert(HR.db.herbs[region][herb] and HR.db.ores[region][ore] and HR.db.category == "both", "saved selection")
+    assert(HR:RouteCategory() == r.points[r.index].cat, "route category")
+    local firstCat = HR:RouteCategory()
+    assert(act["Find Herbs"] or act["Find Minerals"], "a tracking is on")
+
+    local other = firstCat == "herbs" and "ores" or "herbs"
+    local idx
+    for i, p in ipairs(r.points) do if p.cat == other then idx = i break end end
+    assert(idx, "the route has both categories")
+    HR:SwitchTracking(firstCat)
+    assert(act[firstCat == "herbs" and "Find Herbs" or "Find Minerals"], "tracking set to the first category")
+    r.index = idx; HR:MixedPoint()
+    local alert = HR.MixedAlert()
+    assert(alert and alert:IsShown() and alert.category == other, "the alert asks for the other tracking")
+    HR:SwitchTracking(other)
+    assert(act[other == "herbs" and "Find Herbs" or "Find Minerals"] and not alert:IsShown(), "switching hides the alert")
+
+    HR.db.switchAuto = true
+    local idx1
+    for i, p in ipairs(r.points) do if p.cat == firstCat then idx1 = i break end end
+    r.index = idx1
+    HR:MixedPoint()
+    assert(act[firstCat == "herbs" and "Find Herbs" or "Find Minerals"] and not alert:IsShown(), "automatic switch back, no alert")
+    HR.db.switchAuto = false
+    r.index = idx; combat = true
+    HR:MixedPoint()
+    assert(alert:IsShown(), "the alert shows in combat")
+    combat = false
+    HR:StopRoute(true)
+    assert(not alert:IsShown(), "no alert without a route")
+    C_Minimap, C_Spell, InCombatLockdown = savedMM, savedSpell, savedCombat
+    HR.db.trackingSnapshot = nil
+    SlashCmdList.HERBROUTE("switchcost 99"); assert(HR.db.switchCost == 20)
+    SlashCmdList.HERBROUTE("alertdist 5"); assert(HR.db.alertDist == 10)
+    SlashCmdList.HERBROUTE("switchauto on"); assert(HR.db.switchAuto == true)
+    SlashCmdList.HERBROUTE("switchauto off"); assert(HR.db.switchAuto == false)
+    HR.db.switchCost, HR.db.alertDist = 3, 60
+    io.write("MIXED ROUTE OK\n")
+  end
 end
 ''')
 
@@ -2376,7 +2453,7 @@ assert(list() == "Find Herbs,Flight Master", "the player's own configuration com
 -- the window opens on the saved category without error
 HR.db.category = "ores"
 local ns2 = {}
-for _, f in ipairs({"Core","Locale","Tracking","Resolver","MinimapUtil","RouteMath","Runner","Overlay","Probe","Verify","Gather","Stats","Sessions","UI"}) do
+for _, f in ipairs({"Core","Locale","Tracking","Resolver","MinimapUtil","RouteMath","Runner","Overlay","Probe","Verify","Mixed","Gather","Stats","Sessions","UI"}) do
   local fh = assert(io.open("HerbRoute/"..f..".lua")); local src = fh:read("a"); fh:close()
   assert(load(src, f))("HerbRoute", ns2)
 end

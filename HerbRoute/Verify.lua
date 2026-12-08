@@ -86,7 +86,7 @@ end
 
 local function blocked(ignoreRest, noRecipe)
     if HR.minimapDiag and GetTime() < HR.minimapDiag then return "a /hr probe test is running" end
-    local category = (HR.route and HR.route.category) or HR.verifyCategory
+    local category = HR:RouteCategory() or HR.verifyCategory
     if HR:TrackingActive(category) ~= true then return HR:TrackingName(category) .. " tracking is not active" end
     if not noRecipe and not recipeOpts() then
         return "run /hr verify calibrate once (the probe method is not calibrated for this build)"
@@ -294,11 +294,13 @@ HR.ZoneHalf = zoneHalf
 HR.AMB_MARGIN = AMB_MARGIN
 
 local function dbWorld(r)
-    if r.dbw then return r.dbw end
+    local category = HR:RouteCategory(r)
+    r.dbwBy = r.dbwBy or {}
+    if r.dbwBy[category] then return r.dbwBy[category] end
     local hbd = hbdLib()
     if not hbd then return nil end
     local list = {}
-    local data = HR:DataFor(r.category)[r.region]
+    local data = HR:DataFor(category)[r.region]
     if data then
         for _, pts in pairs(data) do
             for _, pt in ipairs(pts) do
@@ -307,7 +309,7 @@ local function dbWorld(r)
             end
         end
     end
-    r.dbw = list
+    r.dbwBy[category] = list
     return list
 end
 

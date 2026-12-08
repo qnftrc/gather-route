@@ -9,7 +9,7 @@ local function api()
 end
 
 local function currentCategory(category)
-    category = category or (HR.route and HR.route.category) or "herbs"
+    category = category or HR:RouteCategory() or "herbs"
     return HR.categories[category] or HR.categories.herbs
 end
 
@@ -57,8 +57,8 @@ local function inCombat()
     return InCombatLockdown and InCombatLockdown()
 end
 
-function HR:IsolateTracking(category)
-    if not self.db.isolateTracking then return end
+function HR:IsolateTracking(category, quiet, force)
+    if not self.db.isolateTracking and not force then return end
     if not api() then return end
     if inCombat() then
         self.pendingTracking = "isolate"
@@ -94,9 +94,14 @@ function HR:IsolateTracking(category)
     end
     local turnedOn = not herbs.active
     if turnedOn then pcall(C_Minimap.SetTracking, herbs.index, true) end
-    if fresh or switched > 0 or turnedOn then
+    if not quiet and (fresh or switched > 0 or turnedOn) then
         self:Print(("Tracking: only %s stays on while the route runs (%d other(s) switched off)."):format(tostring(herbs.name), switched))
     end
+end
+
+function HR:SwitchTracking(category)
+    self:IsolateTracking(category, true, true)
+    if self.MixedUpdate then self:MixedUpdate() end
 end
 
 function HR:RestoreTracking()
