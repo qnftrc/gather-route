@@ -157,7 +157,7 @@ local function cells(i)
         out = {date("%m/%d", e.at), HR.RegionLabel(e.region), e.category == "ores" and "O" or "H", minutes(e.duration), short((e.gather or 0) + (e.kills or 0))}
         local tip = {}
         for _, it in ipairs(e.items or {}) do tip[#tip + 1] = ("%s x%d"):format(it.name, it.count) end
-        return out, e.region, e.category, table.concat(tip, ", ")
+        return out, e.region, e.category, table.concat(tip, ", "), e
     end
     local rows = HR.SessionsAverage(filter)
     local a = rows[i]
@@ -196,6 +196,13 @@ local function counts(rows)
     return #rows == 1 and "1 session" or (#rows .. " sessions")
 end
 
+function HR.SessionsRowClick(row)
+    if view == "list" and row.entry then HR.StatsView(row.entry) return end
+    if view ~= "average" or not row.region then return end
+    selected = {region = row.region, category = row.category}
+    HR:UpdateSessions()
+end
+
 function HR:UpdateSessions()
     if not win or not win:IsShown() then return end
     local cols = view == "list" and LIST_COLS or AVG_COLS
@@ -211,11 +218,7 @@ function HR:UpdateSessions()
             row.mark = row:CreateTexture(nil, "BACKGROUND")
             row.mark:SetAllPoints(row)
             row.mark:SetColorTexture(1, 0.82, 0, 0.25)
-            row:SetScript("OnClick", function(self)
-                if view ~= "average" or not self.region then return end
-                selected = {region = self.region, category = self.category}
-                HR:UpdateSessions()
-            end)
+            row:SetScript("OnClick", function(self) HR.SessionsRowClick(self) end)
             row:SetScript("OnEnter", function(self)
                 if self.tip and self.tip ~= "" and GameTooltip and GameTooltip.SetOwner then
                     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -228,10 +231,10 @@ function HR:UpdateSessions()
         end
         if row then
             if i <= total then
-                local c, region, category, tip = cells(i)
+                local c, region, category, tip, entry = cells(i)
                 layout(row, cols)
                 for k, fs in ipairs(row.cells) do fs:SetText(c[k] or "") end
-                row.region, row.category, row.tip = region, category, tip
+                row.region, row.category, row.tip, row.entry = region, category, tip, entry
                 row.mark:SetShown(view == "average" and selected ~= nil and selected.region == region and selected.category == category)
                 row:Show()
             else
@@ -242,7 +245,7 @@ function HR:UpdateSessions()
     end
     win.child:SetHeight(math.max(ROW_H * VISIBLE, ROW_H * total))
     win.empty:SetShown(total == 0)
-    win.info:SetText(view == "list" and ("10 min or more, kept 7 days: " .. counts(HR.SessionsList(filter))) or "#: sessions in the zone, Avg: mean duration")
+    win.info:SetText(view == "list" and (counts(HR.SessionsList(filter)) .. ", click one for its stats") or "#: sessions in the zone, Avg: mean duration")
     win.useButton:SetShown(view == "average")
     win.useButton:SetEnabled(selected ~= nil)
     for name, b in pairs(win.viewButtons) do b:SetEnabled(name ~= view) end

@@ -39,6 +39,7 @@ local gather     -- window of the gathering in progress: {open = bool, closeAt =
 local lootWin    -- window of the creature loot in progress: {open = bool, creature = bool, closeAt = time}
 local ticking
 local win
+local viewing  -- saved session shown read-only in the window
 
 local function settings()
     HR.db.statsWindow = HR.db.statsWindow or {}
@@ -257,7 +258,7 @@ function HR.StatsSnapshot()
     local top = {}
     for i = 1, math.min(3, #list) do top[i] = {name = list[i].name, count = list[i].count} end
     return {at = time(), region = s.region, category = s.category or "herbs", duration = HR.StatsElapsed(),
-        gather = (gatherTotal()), kills = (lootTotal()), items = top}
+        gather = (gatherTotal()), kills = (lootTotal()), items = top, detail = HR.StatsLiveText()}
 end
 
 function HR:StatsStop(ask)
@@ -597,7 +598,7 @@ local function lines()
     return body, #list, names, values
 end
 
-function HR.StatsText()
+function HR.StatsLiveText()
     local body, _, names, values = lines()
     local total, unpriced = HR.StatsTotal()
     local el = HR.StatsElapsed()
@@ -613,6 +614,53 @@ function HR.StatsText()
         perHour = "Per hour: " .. perHour,
         count = math.max(1, #names),
     }
+end
+
+local function savedText(e)
+    if e.detail then
+        local d = {}
+        for k, v in pairs(e.detail) do d[k] = v end
+        d.duration = ("%s %s, %s"):format(date("%m/%d", e.at), HR.RegionLabel(e.region), (d.duration:gsub("^Route time: ", "Time ")))
+        return d
+    end
+    local names, values = {}, {}
+    for _, it in ipairs(e.items or {}) do
+        names[#names + 1] = ("%s x%d"):format(it.name, it.count)
+        values[#values + 1] = ""
+    end
+    names[#names + 1] = ""
+    values[#values + 1] = ""
+    names[#names + 1] = "No detail saved for this session."
+    values[#values + 1] = ""
+    return {
+        duration = ("%s %s, %s"):format(date("%m/%d", e.at), HR.RegionLabel(e.region), "Time " .. clock(e.duration or 0)),
+        body = table.concat(names, "\n"),
+        names = table.concat(names, "\n"),
+        values = table.concat(values, "\n"),
+        total = "Total: " .. HR.Money((e.gather or 0) + (e.kills or 0)),
+        perHour = "Per hour: " .. ((e.duration or 0) >= 60 and HR.Money(((e.gather or 0) + (e.kills or 0)) / e.duration * 3600) .. "/h" or "..."),
+        count = #names,
+    }
+end
+
+function HR.StatsText()
+    if viewing then return savedText(viewing) end
+    return HR.StatsLiveText()
+end
+
+function HR.StatsViewing()
+    return viewing
+end
+
+function HR.StatsView(entry)
+    viewing = entry
+    HR:ToggleStats(true)
+    HR:UpdateStats()
+end
+
+function HR.StatsViewLive()
+    viewing = nil
+    HR:UpdateStats()
 end
 
 local function build()
@@ -636,12 +684,22 @@ local function build()
 
     win.duration = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     win.duration:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -31)
+    win.duration:SetWidth(238)
+    win.duration:SetJustifyH("LEFT")
+    win.duration:SetWordWrap(false)
     local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     b:SetSize(44, 17)
     b:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -10, 10)
     b:SetText("Reset")
     b:SetScript("OnClick", function() HR.StatsResetAsk() end)
     win.resetButton = b
+    local back = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+    back:SetSize(90, 17)
+    back:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -10, 10)
+    back:SetText("Back to live")
+    back:SetScript("OnClick", function() HR.StatsViewLive() end)
+    back:Hide()
+    win.backButton = back
     win.scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
     win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -50)
     win.scroll:SetSize(ROW_W, LINE_H * VISIBLE)
@@ -680,6 +738,9 @@ function HR:UpdateStats()
     if not win or not settings().shown then return end
     local t = HR.StatsText()
     win.lootCheck:SetChecked(countLoot())
+    win.lootCheck:SetShown(not viewing)
+    win.resetButton:SetShown(not viewing)
+    win.backButton:SetShown(viewing ~= nil)
     win.duration:SetText(t.duration)
     win.total:SetText(t.total)
     win.perHour:SetText(t.perHour)

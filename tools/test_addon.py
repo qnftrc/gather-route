@@ -2107,6 +2107,7 @@ do
   assert(HR.route == nil and #HR.db.sessions == 0 and HR.db.pendingSession and confirmShown(), "a manual stop asks first")
   HR:SessionsAnswer(true)
   assert(#HR.db.sessions == 1 and not HR.db.pendingSession and not confirmShown(), "Yes keeps the session")
+  assert(HR.db.sessions[1].detail and HR.db.sessions[1].detail.names ~= "" and HR.db.sessions[1].detail.total:find("^Total"), "the saved session keeps its frozen stats")
   local e = HR.db.sessions[1]
   assert(e.region == "Elwynn Forest" and e.category == "herbs" and e.duration >= 1200 and e.duration < 1400 and e.kills == 50000 and e.gather == 0, e.region .. " " .. e.duration .. " " .. e.kills)
 
@@ -2185,6 +2186,25 @@ do
   assert(HR:UseZone("Ashenvale", "herbs") == true)
   local f = HR.UIFrame()
   assert(f.region == "Ashenvale" and f.category == "herbs" and HR.db.browse == "region" and HR.db.category == "herbs")
+  HR.db.sessions = {}
+  HR.db.sessions = {{at = time(), region = "Ashenvale", category = "herbs", duration = 1200, gather = 50000, kills = 0,
+      items = {{name = "Peacebloom", count = 5}}}}
+  HR.db.sessions[1].detail = {duration = "Route time: 20:00, 12 gathered", body = "x", names = "Gathering\nPeacebloom x5", values = "5g\n5g",
+      total = "Total: 5g", perHour = "Per hour: 15g/h", count = 2}
+  HR.db.sessions[2] = {at = time() - 100, region = "Ashenvale", category = "herbs", duration = 700, gather = 100, kills = 0,
+      items = {{name = "Silverleaf", count = 2}}}
+  HR.db.sessionsWindow = {view = "list"}
+  HR:InitSessions(); HR:ToggleSessions(true); HR:UpdateSessions()
+  local sw = HR.SessionsWin()
+  HR.SessionsRowClick(sw.rows[2])
+  assert(HR.StatsViewing() == HR.db.sessions[1], "click opens the session")
+  local vt = HR.StatsText()
+  assert(vt.names:find("Peacebloom x5") and vt.total == "Total: 5g" and vt.duration:find("Time 20:00"), "saved stats shown as frozen")
+  HR.SessionsRowClick(sw.rows[1])
+  local ot = HR.StatsText()
+  assert(ot.names:find("Silverleaf x2") and ot.names:find("No detail saved"), "old session without detail")
+  HR.StatsViewLive()
+  assert(HR.StatsViewing() == nil and not HR.StatsText().names:find("Silverleaf"), "back to live")
   HR.db.sessions = {}
   io.write("SESSIONS OK\n")
 end
