@@ -485,13 +485,16 @@ end
 -- `pending` is true while any such point remains, probed now or waiting.
 local function pickAhead(r)
     local bestJ, bestG, pending, againJ, againG
+    local tracked = {}
     for j = r.index + 1, #r.points do
         local st = r.vstate[j]
         if not st then
             st = {misses = 0, none = 0, nextAt = 0}
             r.vstate[j] = st
         end
-        if not r.removed[j] and not st.confirmed then
+        local cat = HR:PointCategory(r, j)
+        if tracked[cat] == nil then tracked[cat] = HR:TrackingActive(cat) == true end
+        if not r.removed[j] and not st.confirmed and tracked[cat] then
             local g = geometry(r, j)
             if g and g.inside then
                 if not st.final then pending = true end

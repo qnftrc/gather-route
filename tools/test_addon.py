@@ -837,6 +837,20 @@ go("verify ahead")
 assert(msgs():find("Verify ahead: probing", 1, true) or r.aheadOnce == nil, msgs())
 RunTimers()
 assert(r.removed[target] and msgs() ~= nil, "manual pass must remove the empty point")
+-- a point of the other category is neither probed nor removed while its tracking is off
+reset(); HR.db.verify = "remove"; HR.db.verifyAhead = false; HR.verifyHits = 3; hitR = 1.5
+nodes = {}
+for j, q in ipairs(ptsA) do if j ~= target then nodes[#nodes + 1] = {q.x, q.y} end end
+go("peacebloom"); r = HR.route
+r.points[target].cat = "ores"
+local infoWas = C_Minimap.GetTrackingInfo
+C_Minimap.GetTrackingInfo = function(i) if i == 2 then return {name = "Find Minerals", active = false, spellID = 2580} end return {name = "Find Herbs", active = tracking, spellID = 2383} end
+go("verify ahead"); RunTimers()
+assert(not r.removed[target] and not (r.vstate[target] and r.vstate[target].final), "an ore point stays untouched while Find Minerals is off: " .. msgs())
+C_Minimap.GetTrackingInfo = function(i) return {name = i == 2 and "Find Minerals" or "Find Herbs", active = tracking, spellID = i == 2 and 2580 or 2383} end
+go("verify ahead"); RunTimers()
+assert(r.removed[target], "and it is checked once Find Minerals is on: " .. msgs())
+C_Minimap.GetTrackingInfo = infoWas
 go("verify ahead on"); assert(HR.db.verifyAhead == true)
 go("verify ahead off"); assert(HR.db.verifyAhead == false)
 HR.db.verifyAhead = nil
