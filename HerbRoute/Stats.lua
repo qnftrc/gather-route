@@ -4,9 +4,10 @@ local GRACE = 8       -- seconds after the end of a gathering during which loot 
 local GATHER_MAX = 30 -- safety: a gathering window never stays open longer than this
 local LINE_H = 13
 local VISIBLE = 18
-local NAME_W = 150
-local ROW_W = 306
-local RATE_W = 72
+local NAME_W = 135
+local RATE_W = 108
+local VALUE_W = 100
+local ROW_W = NAME_W + VALUE_W + RATE_W
 local TOP = 62
 local LOOT_GRACE = 2 -- seconds after a creature loot window closes during which its messages still count
 local GATHER_COLOR, KILL_COLOR = "|cffd9a066", "|cff7fcf7f"
@@ -723,7 +724,7 @@ end
 
 local function build()
     win = CreateFrame("Frame", "HerbRouteStatsFrame", UIParent, "BasicFrameTemplateWithInset")
-    win:SetSize(340, TOP + LINE_H * VISIBLE + 91)
+    win:SetSize(ROW_W + 34, TOP + LINE_H * VISIBLE + 91)
     win:SetFrameStrata("MEDIUM")
     win:SetClampedToScreen(true)
     win:SetMovable(true)
@@ -742,7 +743,7 @@ local function build()
 
     win.duration = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     win.duration:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -31)
-    win.duration:SetWidth(316)
+    win.duration:SetWidth(ROW_W + 10)
     win.duration:SetJustifyH("LEFT")
     win.duration:SetWordWrap(false)
     local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
