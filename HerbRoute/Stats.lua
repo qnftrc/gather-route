@@ -191,17 +191,20 @@ end
 
 local ICON = "|TInterface\\MoneyFrame\\UI-%sIcon:14:14:2:0|t"
 
-function HR.Money(c)
+function HR.Money(c, noCopper)
     c = math.floor((c or 0) + 0.5)
+    if noCopper then c = math.floor(c / 100 + 0.5) * 100 end
     local neg = c < 0
     if neg then c = -c end
     local g, sv, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
     local parts = {}
     if g > 0 then parts[#parts + 1] = g .. ICON:format("Gold") end
-    if g > 0 or sv > 0 then parts[#parts + 1] = sv .. ICON:format("Silver") end
-    parts[#parts + 1] = cp .. ICON:format("Copper")
+    if g > 0 or sv > 0 or noCopper then parts[#parts + 1] = sv .. ICON:format("Silver") end
+    if not noCopper then parts[#parts + 1] = cp .. ICON:format("Copper") end
     return (neg and "-" or "") .. table.concat(parts, " ")
 end
+local function money(c) return HR.Money(c, true) end
+
 
 local function clock(sec)
     sec = math.max(0, math.floor(sec))
@@ -251,7 +254,7 @@ end
 local function perHourDetail(el)
     if not s then return "" end
     local herbs, ores, nHerbs, nOres = gatherSplit()
-    local function rate(v) return el >= 60 and HR.Money(v / el * 3600) .. "/h" or "..." end
+    local function rate(v) return el >= 60 and money(v / el * 3600) .. "/h" or "..." end
     local parts = {}
     if nHerbs > 0 then parts[#parts + 1] = HERB_COLOR .. "Herbs " .. rate(herbs) .. "|r" end
     if nOres > 0 then parts[#parts + 1] = ORE_COLOR .. "Ores " .. rate(ores) .. "|r" end
@@ -573,7 +576,7 @@ local function lines()
     if not s then return {"No route yet."}, 0, {"No route yet."}, {""}, {""} end
     local el = HR.StatsElapsed()
     local function rate(v, color)
-        local text = el >= 60 and HR.Money(v / el * 3600) .. "/h" or "..."
+        local text = el >= 60 and money(v / el * 3600) .. "/h" or "..."
         return color and (color .. text .. "|r") or text
     end
     local function row(name, value, perHour)
@@ -581,7 +584,7 @@ local function lines()
         values[#values + 1] = value or ""
         rates[#rates + 1] = perHour or ""
     end
-    row(GATHER_COLOR .. "Gathering|r", GATHER_COLOR .. HR.Money((gatherTotal())) .. "|r", rate((gatherTotal()), GATHER_COLOR))
+    row(GATHER_COLOR .. "Gathering|r", GATHER_COLOR .. money((gatherTotal())) .. "|r", rate((gatherTotal()), GATHER_COLOR))
     local list = {}
     for id, e in pairs(s.items) do
         local p, src = HR.ItemPrice(id)
@@ -590,7 +593,7 @@ local function lines()
     table.sort(list, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.e.name < b.e.name end)
     local function addItems(items)
         for _, it in ipairs(items) do
-            local value = it.src and HR.Money(it.v) or "no price"
+            local value = it.src and money(it.v) or "no price"
             body[#body + 1] = ("%s x%d  %s%s"):format(it.e.name, it.e.count, value, it.src == "vendor" and " (vendor)" or "")
             row(("%s x%d"):format(it.e.name, it.e.count), value .. (it.src == "vendor" and "*" or ""), it.src and rate(it.v) or "")
         end
@@ -606,7 +609,7 @@ local function lines()
             if label == "Ores" and #herbs > 0 then row("") end
             local sum = 0
             for _, it in ipairs(items) do sum = sum + it.v end
-            row(color .. "  " .. label .. "|r", color .. HR.Money(sum) .. "|r", rate(sum, color))
+            row(color .. "  " .. label .. "|r", color .. money(sum) .. "|r", rate(sum, color))
             addItems(items)
         end
         section("Herbs", HERB_COLOR, herbs)
@@ -621,10 +624,10 @@ local function lines()
 
     if countLoot() then
         row("")
-        row(KILL_COLOR .. "Kills (mob loot)|r", KILL_COLOR .. HR.Money((lootTotal())) .. "|r", rate((lootTotal()), KILL_COLOR))
+        row(KILL_COLOR .. "Kills (mob loot)|r", KILL_COLOR .. money((lootTotal())) .. "|r", rate((lootTotal()), KILL_COLOR))
         local shown = 0
         if s.loot.copper > 0 then
-            row("Gold coins", HR.Money(s.loot.copper))
+            row("Gold coins", money(s.loot.copper))
             shown = shown + 1
         end
         local rows, gray = {}, {count = 0, value = 0}
@@ -642,11 +645,11 @@ local function lines()
             return a.e.name < b.e.name
         end)
         for _, r in ipairs(rows) do
-            row(("%s x%d"):format(r.e.name, r.e.count), r.p and HR.Money(r.v) or "no price")
+            row(("%s x%d"):format(r.e.name, r.e.count), r.p and money(r.v) or "no price")
             shown = shown + 1
         end
         if gray.count > 0 then
-            row(("Gray items x%d (vendor)"):format(gray.count), gray.value > 0 and (HR.Money(gray.value) .. "*") or "no price")
+            row(("Gray items x%d (vendor)"):format(gray.count), gray.value > 0 and (money(gray.value) .. "*") or "no price")
             shown = shown + 1
         end
         if shown == 0 then row("Nothing looted yet.") end
@@ -658,7 +661,7 @@ function HR.StatsLiveText()
     local body, _, names, values, rates = lines()
     local total, unpriced = HR.StatsTotal()
     local el = HR.StatsElapsed()
-    local perHour = el >= 60 and HR.Money(total / el * 3600) .. "/h" or "..."
+    local perHour = el >= 60 and money(total / el * 3600) .. "/h" or "..."
     local duration = ("Route time: %s%s, %d gathered"):format(clock(el), s and s.stoppedAt and " (stopped)" or "", s and s.gathers or 0)
     if countLoot() then duration = duration .. (", %d kills"):format(s and s.kills or 0) end
     return {
@@ -667,7 +670,7 @@ function HR.StatsLiveText()
         names = table.concat(names, "\n"),
         values = table.concat(values, "\n"),
         rates = table.concat(rates, "\n"),
-        total = "Total: " .. HR.Money(total) .. (unpriced > 0 and (" (" .. unpriced .. " unpriced)") or ""),
+        total = "Total: " .. money(total) .. (unpriced > 0 and (" (" .. unpriced .. " unpriced)") or ""),
         perHour = "Per hour: " .. perHour,
         perHourDetail = perHourDetail(el),
         count = math.max(1, #names),
@@ -695,9 +698,9 @@ local function savedText(e)
         body = table.concat(names, "\n"),
         names = table.concat(names, "\n"),
         values = table.concat(values, "\n"),
-        total = "Total: " .. HR.Money((e.gather or 0) + (e.kills or 0)),
+        total = "Total: " .. money((e.gather or 0) + (e.kills or 0)),
         perHourDetail = "",
-        perHour = "Per hour: " .. ((e.duration or 0) >= 60 and HR.Money(((e.gather or 0) + (e.kills or 0)) / e.duration * 3600) .. "/h" or "..."),
+        perHour = "Per hour: " .. ((e.duration or 0) >= 60 and money(((e.gather or 0) + (e.kills or 0)) / e.duration * 3600) .. "/h" or "..."),
         count = #names,
     }
 end
@@ -867,7 +870,7 @@ function HR:StatsProbe()
     self:Say("Stats: Auctionator " .. (Auctionator and "found" or "not found") .. ", API v1 price function " .. (api and "present" or "missing") .. ".")
     if api then
         local ok, c = pcall(api.GetAuctionPriceByItemID, CALLER, 8839)
-        self:Say(("Stats: Blindweed (8839) price from Auctionator: %s."):format(ok and (c and HR.Money(c) or "none (no scan yet?)") or ("error " .. tostring(c))))
+        self:Say(("Stats: Blindweed (8839) price from Auctionator: %s."):format(ok and (c and money(c) or "none (no scan yet?)") or ("error " .. tostring(c))))
         self:Say(("Stats: %d herbs and ores priced and remembered."):format(self:RefreshPrices()))
     end
     local n, bad, unknown, total = 0, 0, {}, 0

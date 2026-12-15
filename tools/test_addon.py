@@ -1579,18 +1579,19 @@ assert(total == 3 * 20 + 5, total)
 local function ico(n) return "|TInterface\\MoneyFrame\\UI-" .. n .. "Icon:14:14:2:0|t" end
 assert(HR.Money(1234567) == "123" .. ico("Gold") .. " 45" .. ico("Silver") .. " 67" .. ico("Copper"), HR.Money(1234567))
 assert(HR.Money(250) == "2" .. ico("Silver") .. " 50" .. ico("Copper") and HR.Money(7) == "7" .. ico("Copper") and HR.Money(10005) == "1" .. ico("Gold") .. " 0" .. ico("Silver") .. " 5" .. ico("Copper"), HR.Money(10005))
+assert(HR.Money(1234567, true) == "123" .. ico("Gold") .. " 46" .. ico("Silver") and HR.Money(250, true) == "3" .. ico("Silver") and HR.Money(40, true) == "0" .. ico("Silver"), "no copper: rounded to the silver")
 Auctionator = {API = {v1 = {GetAuctionPriceByItemID = function(_, id) if id == 8839 then return 5000 end end,
   RegisterForDBUpdate = function() end}}}
 assert(HR:RefreshPrices() == 1 and HR.db.prices[8839].c == 5000)
 assert(HR.StatsTotal() == 3 * 5000 + 5, HR.StatsTotal())
-assert(HR.StatsText().body:find("Blindweed x3  " .. HR.Money(15000) .. "\n", 1, true), HR.StatsText().body)
+assert(HR.StatsText().body:find("Blindweed x3  " .. HR.Money(15000, true) .. "\n", 1, true), HR.StatsText().body)
 Advance(3600)
 assert(HR.StatsText().duration:find("1:", 1, true), HR.StatsText().duration)
 do
   local t = HR.StatsText()
   local function count(x) local n = 1 for _ in x:gmatch("\n") do n = n + 1 end return n end
   assert(count(t.names) == count(t.values) and count(t.names) == t.count, "names and values have one line per item")
-  assert(t.names:find("Blindweed x3", 1, true) and not t.names:find(HR.Money(15000), 1, true) and t.values:find(HR.Money(15000), 1, true))
+  assert(t.names:find("Blindweed x3", 1, true) and not t.names:find(HR.Money(15000, true), 1, true) and t.values:find(HR.Money(15000, true), 1, true))
 end
 do
   -- the window: one row per item, each row a name and a value
@@ -1607,7 +1608,7 @@ Auctionator.API.v1.GetAuctionPriceByItemID = function(_, id) if id == 8839 then 
 HR.GatherEvent("UNIT_SPELLCAST_CHANNEL_START", "player", "guid", 2366)
 HR.StatsLoot("You receive loot: " .. vine .. ".")
 assert(HR.db.prices[77001] and HR.db.prices[77001].c == 9000 and HR.db.seen[77001] == "Stranglevine")
-assert(HR.StatsText().body:find("Stranglevine x1  " .. HR.Money(9000), 1, true) and not HR.StatsText().body:match("Stranglevine x1[^\n]*"):find("(vendor)", 1, true), HR.StatsText().body)
+assert(HR.StatsText().body:find("Stranglevine x1  " .. HR.Money(9000, true), 1, true) and not HR.StatsText().body:match("Stranglevine x1[^\n]*"):find("(vendor)", 1, true), HR.StatsText().body)
 HR.GatherEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "guid", 2366)
 HR.db.prices[77001] = nil
 HR:RefreshPrices()
@@ -2352,14 +2353,14 @@ do
     HR.StatsElapsed = function() return 3600 end
     local herbsV, oresV = HR.ItemPrice(8839) * 2, HR.ItemPrice(2770) * 3
     local det = strip(HR.StatsText().perHourDetail)
-    local want = ("Herbs %s/h  -  Ores %s/h"):format(HR.Money(herbsV), HR.Money(oresV))
+    local want = ("Herbs %s/h  -  Ores %s/h"):format(HR.Money(herbsV, true), HR.Money(oresV, true))
     assert(det:sub(1, #want) == want, "per hour by category: " .. det)
     do
       local tx = HR.StatsText()
       local function count(x) local n = 0 for _ in (x .. "\n"):gmatch("(.-)\n") do n = n + 1 end return n end
       assert(count(tx.rates) == count(tx.names), "one rate line per row")
       local first = strip(tx.rates:match("^[^\n]*"))
-      assert(first == HR.Money(herbsV + oresV) .. "/h", "Gathering rate: " .. first)
+      assert(first == HR.Money(herbsV + oresV, true) .. "/h", "Gathering rate: " .. first)
       HR.StatsElapsed = function() return 30 end
       assert(strip(HR.StatsText().rates:match("^[^\n]*")) == "...", "rate reads ... under a minute")
     end
