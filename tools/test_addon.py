@@ -2319,6 +2319,9 @@ do
     assert(HR:CountPoints(region, a, "both") == HR:CountPoints(region, a, "herbs") and HR:CountPoints(region, b, "both") == HR:CountPoints(region, b, "ores"))
     HR.UIGenerate(); RunTimers()
     assert(HR.route and HR.route.category == "both", "the window starts a mixed route")
+    for i, q in ipairs(HR.route.points) do assert(HR:PointCategory(HR.route, i) == q.cat, "a mixed point has its own category") end
+    assert(pcall(HR.UpdateOverlay, HR), "the overlay draws the colored dots of a mixed route")
+    assert(HR:PointCategory({category = "ores", points = {{}}}, 1) == "ores" and HR:PointCategory({category = "herbs", points = {{}}}, 1) == "herbs")
     HR:StopRoute(true)
     HR:SetBrowseMode("item")
     assert(f.category == "herbs", "item and value views are single-category")

@@ -23,6 +23,11 @@ function HR:RouteCategory(r)
     return (p and p.cat) or "herbs"
 end
 
+function HR:PointCategory(r, i)
+    local p = r.points[i]
+    return (p and p.cat) or (r.category ~= "both" and r.category) or "herbs"
+end
+
 function HR:IsRouteActive()
     return self.route ~= nil
 end

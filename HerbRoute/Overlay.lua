@@ -31,15 +31,34 @@ local function getLine(pool, parent, i)
     return l
 end
 
+local DOT_HERB, DOT_ORE = {0.48, 0.12, 0.82, 1}, {0, 0, 0, 1}
+
 local function getDot(pool, parent, i, size)
     local t = pool[i]
     if not t then
-        t = parent:CreateTexture(nil, "OVERLAY")
+        t = parent:CreateTexture(nil, "OVERLAY", nil, 1)
         t:SetTexture(DOT)
+        t:SetDesaturated(true)
+        t.rim = parent:CreateTexture(nil, "OVERLAY", nil, 0)
+        t.rim:SetTexture(DOT)
+        t.rim:SetDesaturated(true)
+        t.rim:SetVertexColor(1, 1, 1, 1)
         pool[i] = t
     end
     t:SetSize(size, size)
+    t.rim:SetSize(size + 3, size + 3)
     return t
+end
+
+local function placeDot(d, r, i, relTo, relPoint, x, y)
+    local c = HR:PointCategory(r, i) == "ores" and DOT_ORE or DOT_HERB
+    d:SetVertexColor(c[1], c[2], c[3], c[4])
+    d:ClearAllPoints()
+    d:SetPoint("CENTER", relTo, relPoint, x, y)
+    d.rim:ClearAllPoints()
+    d.rim:SetPoint("CENTER", relTo, relPoint, x, y)
+    d.rim:Show()
+    d:Show()
 end
 
 local MARK = {1, 0.1, 0.1, 1}
@@ -61,7 +80,10 @@ local function drawCross(pool, parent, k, half, thickness, put)
 end
 
 local function hideFrom(pool, n)
-    for i = n, #pool do pool[i]:Hide() end
+    for i = n, #pool do
+        pool[i]:Hide()
+        if pool[i].rim then pool[i].rim:Hide() end
+    end
 end
 
 local function color(i, index)
@@ -219,9 +241,7 @@ function refreshMap()
         if not (r.removed and r.removed[i]) then
             dots = dots + 1
             local d = getDot(mapDots, mapFrame, dots, GetTime() < boostUntil and 24 or 10)
-            d:ClearAllPoints()
-            d:SetPoint("CENTER", canvas, "TOPLEFT", pts[i].x / 100 * w, -pts[i].y / 100 * h)
-            d:Show()
+            placeDot(d, r, i, canvas, "TOPLEFT", pts[i].x / 100 * w, -pts[i].y / 100 * h)
         end
     end
     hideFrom(mapDots, dots + 1)
@@ -317,9 +337,7 @@ local function refreshMinimap()
         if showDots and fx * fx + fy * fy <= CIRCLE * CIRCLE then
             dots = dots + 1
             local d = getDot(miniDots, miniFrame, dots, 8)
-            d:ClearAllPoints()
-            d:SetPoint("CENTER", Minimap, "CENTER", fx * halfW, -fy * halfH)
-            d:Show()
+            placeDot(d, r, i, Minimap, "CENTER", fx * halfW, -fy * halfH)
         end
         pfx, pfy = fx, fy
       end
