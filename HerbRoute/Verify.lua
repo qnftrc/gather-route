@@ -84,9 +84,9 @@ function HR.VerifyProbing()
     return probing
 end
 
-local function blocked(ignoreRest, noRecipe)
+local function blocked(ignoreRest, noRecipe, pointCategory)
     if HR.minimapDiag and GetTime() < HR.minimapDiag then return "a /hr probe test is running" end
-    local category = HR:RouteCategory() or HR.verifyCategory
+    local category = pointCategory or HR:RouteCategory() or HR.verifyCategory
     if HR:TrackingActive(category) ~= true then return HR:TrackingName(category) .. " tracking is not active" end
     if not noRecipe and not recipeOpts() then
         return "run /hr verify calibrate once (the probe method is not calibrated for this build)"
@@ -693,9 +693,14 @@ local function pickResolve(r)
             best = {kind = kind, ref = ref, a = a, g = g}
         end
     end
+    local tracked = {}
     for j = r.index, #r.points do
         local st = r.vstate[j]
-        if st and st.amb and not r.removed[j] then consider("point", j, st.amb, geometry(r, j)) end
+        if st and st.amb and not r.removed[j] then
+            local cat = HR:PointCategory(r, j)
+            if tracked[cat] == nil then tracked[cat] = HR:TrackingActive(cat) == true end
+            if tracked[cat] then consider("point", j, st.amb, geometry(r, j)) end
+        end
     end
     local hbd = hbdLib()
     local pool = hbd and r.pool
@@ -800,7 +805,11 @@ local function probeCandidates(r)
         if xj then kind, dist = "again", xg.dist end
         if re and rg.dist < dist then kind = "revive" end
     end
-    local why = blocked()
+    local cat
+    if kind == "ahead" then cat = HR:PointCategory(r, aj)
+    elseif kind == "again" then cat = HR:PointCategory(r, xj)
+    elseif kind == "resolve" and rc.kind == "point" then cat = HR:PointCategory(r, rc.ref) end
+    local why = blocked(nil, nil, cat)
     if why then
         if kind == "ahead" or kind == "again" then HR.verifyReason = "waiting: " .. why end
         return
