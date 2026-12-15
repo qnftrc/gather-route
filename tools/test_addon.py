@@ -855,6 +855,8 @@ reset(); HR.db.verify = "remove"; HR.db.verifyAhead = false; HR.verifyHits = 3; 
 nodes = {}
 for j, q in ipairs(ptsA) do if j ~= target then nodes[#nodes + 1] = {q.x, q.y} end end
 go("peacebloom"); r = HR.route
+r.category = "both"
+for _, q in ipairs(r.points) do q.cat = "herbs" end
 r.points[r.index].cat = "ores"
 C_Minimap.GetTrackingInfo = function(i) if i == 2 then return {name = "Find Minerals", active = false, spellID = 2580} end return {name = "Find Herbs", active = tracking, spellID = 2383} end
 go("verify ahead"); RunTimers()
