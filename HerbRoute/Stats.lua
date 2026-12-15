@@ -237,12 +237,27 @@ local function lootTotal()
     return total, unpriced
 end
 
+local MINING_LOOT = {
+    ["Bauxite"] = true, ["Black Vitriol"] = true, ["Aquamarine"] = true, ["Citrine"] = true, ["Jade"] = true,
+    ["Malachite"] = true, ["Shadowgem"] = true, ["Moss Agate"] = true, ["Lesser Moonstone"] = true,
+    ["Tigerseye"] = true, ["Star Ruby"] = true, ["Blue Sapphire"] = true, ["Large Opal"] = true,
+    ["Huge Emerald"] = true, ["Azerothian Diamond"] = true, ["Iron Ore"] = true,
+}
+
+local function itemCategory(e)
+    if s and s.category == "ores" then return "ores" end
+    if s and s.category ~= "both" then return "herbs" end
+    if e.cat then return e.cat end
+    local name = e.name
+    return (name:find(" Ore$") or name:find(" Stone$") or MINING_LOOT[name]) and "ores" or "herbs"
+end
+
 local function gatherSplit()
     local herbs, ores, nHerbs, nOres = 0, 0, 0, 0
     if not s then return herbs, ores, nHerbs, nOres end
     for id, e in pairs(s.items) do
         local v = HR.ItemPrice(id) * e.count
-        if s.category == "ores" or (s.category == "both" and e.name:find(" Ore$")) then
+        if itemCategory(e) == "ores" then
             ores, nOres = ores + v, nOres + 1
         else
             herbs, nHerbs = herbs + v, nHerbs + 1
@@ -326,12 +341,12 @@ function HR.StatsResetAsk()
     return true
 end
 
-local function add(id, link, n)
+local function add(id, link, n, kind)
     if not s or s.stoppedAt then return end
     local e = s.items[id]
     if not e then
         local name = type(link) == "string" and link:match("|h%[(.-)%]|h") or itemInfo(id) or ITEMS[id] or ("item " .. id)
-        e = {count = 0, name = name}
+        e = {count = 0, name = name, cat = kind}
         if HR.db and not ITEMS[id] then
             for n, known in pairs(HR.NodeItems()) do if known == false and n == name then learned()[name] = id end end
         end
@@ -369,7 +384,7 @@ local function settle(g)
     for id, before in pairs(g.snap) do
         local now = bagCount(id)
         local gain = now and (now - before - (g.counted[id] or 0)) or 0
-        if gain > 0 then add(id, nil, gain) end
+        if gain > 0 then add(id, nil, gain, g.kind) end
     end
 end
 
@@ -380,10 +395,10 @@ local function closeWindow(g)
     HR:UpdateStats()
 end
 
-function HR.StatsGatherStart()
+function HR.StatsGatherStart(kind)
     if not s or s.stoppedAt then return end
     if gather then local prev = gather gather = nil settle(prev) end
-    gather = {open = true, closeAt = GetTime() + GATHER_MAX, snap = snapshot(), counted = {}}
+    gather = {open = true, closeAt = GetTime() + GATHER_MAX, snap = snapshot(), counted = {}, kind = kind}
     local g = gather
     C_Timer.After(GATHER_MAX, function()
         if gather == g and g.open then g.open = false; g.closeAt = GetTime() + GRACE; C_Timer.After(GRACE, function() closeWindow(g) end) end
@@ -560,7 +575,7 @@ function HR.StatsLoot(message)
         target, why = "ignored", lootOpen and (countLoot() and "gathering item taken from a creature" or "loot counting off") or "no window"
     end
     if target == "gather" then
-        add(id, link, n)
+        add(id, link, n, gather.kind)
         gather.seen = true
         gather.counted[id] = (gather.counted[id] or 0) + n
     elseif target == "kill" and not addKillItem(id, link, n, q) then
@@ -601,7 +616,7 @@ local function lines()
     if s.category == "both" and #list > 0 then
         local herbs, ores = {}, {}
         for _, it in ipairs(list) do
-            local bucket = it.e.name:find(" Ore$") and ores or herbs
+            local bucket = itemCategory(it.e) == "ores" and ores or herbs
             bucket[#bucket + 1] = it
         end
         local function section(label, color, items)

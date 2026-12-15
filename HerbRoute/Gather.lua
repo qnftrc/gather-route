@@ -54,6 +54,21 @@ local function spellName(id)
 end
 
 -- true / false, or nil when the spell cannot be read.
+local MINING_IDS = {[2575] = true, [2576] = true, [3564] = true, [10248] = true, [29354] = true, [50310] = true}
+
+local function gatherKind(id)
+    if type(id) ~= "number" or isSecret(id) then return nil end
+    if MINING_IDS[id] then return "ores" end
+    if GATHER_IDS[id] then return "herbs" end
+    local n = spellName(id)
+    if not n then return nil end
+    n = n:lower()
+    if n:find("mining", 1, true) or n:find("minage", 1, true) then return "ores" end
+    if n:find("gathering", 1, true) or n:find("herbalism", 1, true) or n:find("herboristerie", 1, true) or n:find("cueillette", 1, true) then return "herbs" end
+    return nil
+end
+HR.GatherKind = gatherKind
+
 local function isGatherSpell(id)
     if type(id) ~= "number" or isSecret(id) then return nil end
     if GATHER_IDS[id] then return true end
@@ -113,7 +128,7 @@ function HR.GatherEvent(event, unit, castGUID, spellId)
         if not gather then active = nil return end
         active = {kind = START[event], at = GetTime(), endsAt = endTime(START[event]), node = node}
         HR.gatheringUntil = GetTime() + SAFETY
-        if HR.StatsGatherStart then HR.StatsGatherStart() end
+        if HR.StatsGatherStart then HR.StatsGatherStart(gatherKind(spellId) or (node and node.p and node.p.cat)) end
         trace("gathering started, node in range: %s", node and ("%s %.1f yd"):format(node.p.herb, d) or "none")
         if r and r.mode == "follow" then
             HR.StartWave(r)
