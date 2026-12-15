@@ -2351,6 +2351,15 @@ do
     local det = strip(HR.StatsText().perHourDetail)
     local want = ("Herbs %s/h  -  Ores %s/h"):format(HR.Money(herbsV), HR.Money(oresV))
     assert(det:sub(1, #want) == want, "per hour by category: " .. det)
+    do
+      local tx = HR.StatsText()
+      local function count(x) local n = 0 for _ in (x .. "\n"):gmatch("(.-)\n") do n = n + 1 end return n end
+      assert(count(tx.rates) == count(tx.names), "one rate line per row")
+      local first = strip(tx.rates:match("^[^\n]*"))
+      assert(first == HR.Money(herbsV + oresV) .. "/h", "Gathering rate: " .. first)
+      HR.StatsElapsed = function() return 30 end
+      assert(strip(HR.StatsText().rates:match("^[^\n]*")) == "...", "rate reads ... under a minute")
+    end
     HR.StatsElapsed = was
     local snap = HR.StatsSnapshot()
     assert(snap.detail.perHourDetail ~= nil, "the saved detail keeps the per-category line")

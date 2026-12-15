@@ -5,7 +5,9 @@ local GATHER_MAX = 30 -- safety: a gathering window never stays open longer than
 local LINE_H = 13
 local VISIBLE = 18
 local NAME_W = 150
-local ROW_W = 228
+local ROW_W = 306
+local RATE_W = 72
+local TOP = 62
 local LOOT_GRACE = 2 -- seconds after a creature loot window closes during which its messages still count
 local GATHER_COLOR, KILL_COLOR = "|cffd9a066", "|cff7fcf7f"
 local HERB_COLOR, ORE_COLOR = "|cffbf8cff", "|cffbfbfbf"
@@ -566,13 +568,19 @@ function HR.StatsLoot(message)
 end
 
 local function lines()
-    local names, values, body = {}, {}, {}
-    if not s then return {"No route yet."}, 0, {"No route yet."}, {""} end
-    local function row(name, value)
+    local names, values, rates, body = {}, {}, {}, {}
+    if not s then return {"No route yet."}, 0, {"No route yet."}, {""}, {""} end
+    local el = HR.StatsElapsed()
+    local function rate(v, color)
+        local text = el >= 60 and HR.Money(v / el * 3600) .. "/h" or "..."
+        return color and (color .. text .. "|r") or text
+    end
+    local function row(name, value, perHour)
         names[#names + 1] = name
         values[#values + 1] = value or ""
+        rates[#rates + 1] = perHour or ""
     end
-    row(GATHER_COLOR .. "Gathering|r", GATHER_COLOR .. HR.Money((gatherTotal())) .. "|r")
+    row(GATHER_COLOR .. "Gathering|r", GATHER_COLOR .. HR.Money((gatherTotal())) .. "|r", rate((gatherTotal()), GATHER_COLOR))
     local list = {}
     for id, e in pairs(s.items) do
         local p, src = HR.ItemPrice(id)
@@ -583,7 +591,7 @@ local function lines()
         for _, it in ipairs(items) do
             local value = it.src and HR.Money(it.v) or "no price"
             body[#body + 1] = ("%s x%d  %s%s"):format(it.e.name, it.e.count, value, it.src == "vendor" and " (vendor)" or "")
-            row(("%s x%d"):format(it.e.name, it.e.count), value .. (it.src == "vendor" and "*" or ""))
+            row(("%s x%d"):format(it.e.name, it.e.count), value .. (it.src == "vendor" and "*" or ""), it.src and rate(it.v) or "")
         end
     end
     if s.category == "both" and #list > 0 then
@@ -597,7 +605,7 @@ local function lines()
             if label == "Ores" and #herbs > 0 then row("") end
             local sum = 0
             for _, it in ipairs(items) do sum = sum + it.v end
-            row(color .. "  " .. label .. "|r", color .. HR.Money(sum) .. "|r")
+            row(color .. "  " .. label .. "|r", color .. HR.Money(sum) .. "|r", rate(sum, color))
             addItems(items)
         end
         section("Herbs", HERB_COLOR, herbs)
@@ -612,7 +620,7 @@ local function lines()
 
     if countLoot() then
         row("")
-        row(KILL_COLOR .. "Kills (mob loot)|r", KILL_COLOR .. HR.Money((lootTotal())) .. "|r")
+        row(KILL_COLOR .. "Kills (mob loot)|r", KILL_COLOR .. HR.Money((lootTotal())) .. "|r", rate((lootTotal()), KILL_COLOR))
         local shown = 0
         if s.loot.copper > 0 then
             row("Gold coins", HR.Money(s.loot.copper))
@@ -642,11 +650,11 @@ local function lines()
         end
         if shown == 0 then row("Nothing looted yet.") end
     end
-    return body, #list, names, values
+    return body, #list, names, values, rates
 end
 
 function HR.StatsLiveText()
-    local body, _, names, values = lines()
+    local body, _, names, values, rates = lines()
     local total, unpriced = HR.StatsTotal()
     local el = HR.StatsElapsed()
     local perHour = el >= 60 and HR.Money(total / el * 3600) .. "/h" or "..."
@@ -657,6 +665,7 @@ function HR.StatsLiveText()
         body = table.concat(body, "\n"),
         names = table.concat(names, "\n"),
         values = table.concat(values, "\n"),
+        rates = table.concat(rates, "\n"),
         total = "Total: " .. HR.Money(total) .. (unpriced > 0 and (" (" .. unpriced .. " unpriced)") or ""),
         perHour = "Per hour: " .. perHour,
         perHourDetail = perHourDetail(el),
@@ -714,7 +723,7 @@ end
 
 local function build()
     win = CreateFrame("Frame", "HerbRouteStatsFrame", UIParent, "BasicFrameTemplateWithInset")
-    win:SetSize(262, 50 + LINE_H * VISIBLE + 91)
+    win:SetSize(340, TOP + LINE_H * VISIBLE + 91)
     win:SetFrameStrata("MEDIUM")
     win:SetClampedToScreen(true)
     win:SetMovable(true)
@@ -733,7 +742,7 @@ local function build()
 
     win.duration = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     win.duration:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -31)
-    win.duration:SetWidth(238)
+    win.duration:SetWidth(316)
     win.duration:SetJustifyH("LEFT")
     win.duration:SetWordWrap(false)
     local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
@@ -750,16 +759,22 @@ local function build()
     back:Hide()
     win.backButton = back
     win.scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
-    win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -50)
+    win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -TOP)
     win.scroll:SetSize(ROW_W, LINE_H * VISIBLE)
     win.child = CreateFrame("Frame", nil, win.scroll)
     win.child:SetSize(ROW_W, LINE_H * VISIBLE)
     win.scroll:SetScrollChild(win.child)
     win.rows = {}
+    win.colValue = win:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    win.colValue:SetPoint("TOPRIGHT", win, "TOPLEFT", 10 + ROW_W - 2 - RATE_W, -TOP + 12)
+    win.colValue:SetText("Value")
+    win.colRate = win:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    win.colRate:SetPoint("TOPRIGHT", win, "TOPLEFT", 10 + ROW_W - 2, -TOP + 12)
+    win.colRate:SetText("Per hour")
     win.total = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     win.lootCheck = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
     win.lootCheck:SetSize(20, 20)
-    win.lootCheck:SetPoint("TOPLEFT", win, "TOPLEFT", 6, -50 - LINE_H * VISIBLE - 4)
+    win.lootCheck:SetPoint("TOPLEFT", win, "TOPLEFT", 6, -TOP - LINE_H * VISIBLE - 4)
     win.lootCheck.text = win.lootCheck:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     win.lootCheck.text:SetPoint("LEFT", win.lootCheck, "RIGHT", 2, 1)
     win.lootCheck.text:SetText("Count mob loot (gray, white, green)")
@@ -767,11 +782,11 @@ local function build()
         settings().countLoot = self:GetChecked() and true or false
         HR:UpdateStats()
     end)
-    win.total:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 26)
+    win.total:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -TOP - LINE_H * VISIBLE - 26)
     win.perHour = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    win.perHour:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 39)
+    win.perHour:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -TOP - LINE_H * VISIBLE - 39)
     win.perHourDetail = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    win.perHourDetail:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 52)
+    win.perHourDetail:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -TOP - LINE_H * VISIBLE - 52)
 end
 
 local function tick()
@@ -797,7 +812,8 @@ function HR:UpdateStats()
     win.perHour:SetText(t.perHour)
     win.perHourDetail:SetText(t.perHourDetail or "")
     win.child:SetHeight(math.max(LINE_H * VISIBLE, LINE_H * t.count))
-    local names, values = {}, {}
+    local names, values, rates = {}, {}, {}
+    for r in ((t.rates or "") .. "\n"):gmatch("(.-)\n") do rates[#rates + 1] = r end
     for n in (t.names .. "\n"):gmatch("(.-)\n") do names[#names + 1] = n end
     for v in (t.values .. "\n"):gmatch("(.-)\n") do values[#values + 1] = v end
     for i = 1, math.max(#names, #win.rows) do
@@ -806,25 +822,32 @@ function HR:UpdateStats()
             row = {
                 name = win.child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"),
                 value = win.child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"),
+                rate = win.child:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall"),
             }
             row.name:SetPoint("TOPLEFT", win.child, "TOPLEFT", 2, -(i - 1) * LINE_H)
             row.name:SetWidth(NAME_W)
             row.name:SetJustifyH("LEFT")
             row.name:SetWordWrap(false)
-            row.value:SetPoint("TOPRIGHT", win.child, "TOPRIGHT", -2, -(i - 1) * LINE_H)
+            row.value:SetPoint("TOPRIGHT", win.child, "TOPRIGHT", -2 - RATE_W, -(i - 1) * LINE_H)
             row.value:SetJustifyH("RIGHT")
             row.value:SetWordWrap(false)
+            row.rate:SetPoint("TOPRIGHT", win.child, "TOPRIGHT", -2, -(i - 1) * LINE_H)
+            row.rate:SetJustifyH("RIGHT")
+            row.rate:SetWordWrap(false)
             win.rows[i] = row
         end
         if row then
             if names[i] then
                 row.name:SetText(names[i])
                 row.value:SetText(values[i] or "")
+                row.rate:SetText(rates[i] or "")
                 row.name:Show()
                 row.value:Show()
+                row.rate:Show()
             else
                 row.name:Hide()
                 row.value:Hide()
+                row.rate:Hide()
             end
         end
     end
