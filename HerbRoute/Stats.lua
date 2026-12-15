@@ -231,6 +231,31 @@ local function lootTotal()
     return total, unpriced
 end
 
+local function gatherSplit()
+    local herbs, ores, nHerbs, nOres = 0, 0, 0, 0
+    if not s then return herbs, ores, nHerbs, nOres end
+    for id, e in pairs(s.items) do
+        local v = HR.ItemPrice(id) * e.count
+        if s.category == "ores" or (s.category == "both" and e.name:find(" Ore$")) then
+            ores, nOres = ores + v, nOres + 1
+        else
+            herbs, nHerbs = herbs + v, nHerbs + 1
+        end
+    end
+    return herbs, ores, nHerbs, nOres
+end
+
+local function perHourDetail(el)
+    if not s then return "" end
+    local herbs, ores, nHerbs, nOres = gatherSplit()
+    local function rate(v) return el >= 60 and HR.Money(v / el * 3600) .. "/h" or "..." end
+    local parts = {}
+    if nHerbs > 0 then parts[#parts + 1] = HERB_COLOR .. "Herbs " .. rate(herbs) .. "|r" end
+    if nOres > 0 then parts[#parts + 1] = ORE_COLOR .. "Ores " .. rate(ores) .. "|r" end
+    if countLoot() then parts[#parts + 1] = KILL_COLOR .. "Kills " .. rate((lootTotal())) .. "|r" end
+    return table.concat(parts, "  -  ")
+end
+
 function HR.StatsTotal()
     local total, unpriced = gatherTotal()
     if countLoot() then
@@ -569,6 +594,7 @@ local function lines()
         end
         local function section(label, color, items)
             if #items == 0 then return end
+            if label == "Ores" and #herbs > 0 then row("") end
             local sum = 0
             for _, it in ipairs(items) do sum = sum + it.v end
             row(color .. "  " .. label .. "|r", color .. HR.Money(sum) .. "|r")
@@ -633,6 +659,7 @@ function HR.StatsLiveText()
         values = table.concat(values, "\n"),
         total = "Total: " .. HR.Money(total) .. (unpriced > 0 and (" (" .. unpriced .. " unpriced)") or ""),
         perHour = "Per hour: " .. perHour,
+        perHourDetail = perHourDetail(el),
         count = math.max(1, #names),
     }
 end
@@ -659,6 +686,7 @@ local function savedText(e)
         names = table.concat(names, "\n"),
         values = table.concat(values, "\n"),
         total = "Total: " .. HR.Money((e.gather or 0) + (e.kills or 0)),
+        perHourDetail = "",
         perHour = "Per hour: " .. ((e.duration or 0) >= 60 and HR.Money(((e.gather or 0) + (e.kills or 0)) / e.duration * 3600) .. "/h" or "..."),
         count = #names,
     }
@@ -686,7 +714,7 @@ end
 
 local function build()
     win = CreateFrame("Frame", "HerbRouteStatsFrame", UIParent, "BasicFrameTemplateWithInset")
-    win:SetSize(262, 50 + LINE_H * VISIBLE + 70)
+    win:SetSize(262, 50 + LINE_H * VISIBLE + 91)
     win:SetFrameStrata("MEDIUM")
     win:SetClampedToScreen(true)
     win:SetMovable(true)
@@ -739,9 +767,11 @@ local function build()
         settings().countLoot = self:GetChecked() and true or false
         HR:UpdateStats()
     end)
-    win.total:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 28)
+    win.total:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 26)
     win.perHour = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    win.perHour:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 44)
+    win.perHour:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 39)
+    win.perHourDetail = win:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    win.perHourDetail:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -50 - LINE_H * VISIBLE - 52)
 end
 
 local function tick()
@@ -765,6 +795,7 @@ function HR:UpdateStats()
     win.duration:SetText(t.duration)
     win.total:SetText(t.total)
     win.perHour:SetText(t.perHour)
+    win.perHourDetail:SetText(t.perHourDetail or "")
     win.child:SetHeight(math.max(LINE_H * VISIBLE, LINE_H * t.count))
     local names, values = {}, {}
     for n in (t.names .. "\n"):gmatch("(.-)\n") do names[#names + 1] = n end

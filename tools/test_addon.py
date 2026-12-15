@@ -2341,6 +2341,19 @@ do
     assert(hp and op and hp < op, "Herbs then Ores sections: " .. names)
     local bw, co = names:find("Blindweed x2", 1, true), names:find("Copper Ore x3", 1, true)
     assert(bw and co and hp < bw and bw < op and op < co, "each item sits under its section: " .. names)
+    assert(HR.StatsText().names:gsub("|c%x%x%x%x%x%x%x%x", ""):find("\n\n  Ores", 1, true), "a blank line separates Herbs and Ores")
+    local function strip(x) return (x:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+    local was = HR.StatsElapsed
+    HR.StatsElapsed = function() return 30 end
+    assert(strip(HR.StatsText().perHourDetail):find("^Herbs %.%.%.  %-  Ores %.%.%.") , "under a minute the rates read ...")
+    HR.StatsElapsed = function() return 3600 end
+    local herbsV, oresV = HR.ItemPrice(8839) * 2, HR.ItemPrice(2770) * 3
+    local det = strip(HR.StatsText().perHourDetail)
+    local want = ("Herbs %s/h  -  Ores %s/h"):format(HR.Money(herbsV), HR.Money(oresV))
+    assert(det:sub(1, #want) == want, "per hour by category: " .. det)
+    HR.StatsElapsed = was
+    local snap = HR.StatsSnapshot()
+    assert(snap.detail.perHourDetail ~= nil, "the saved detail keeps the per-category line")
     HR:StopRoute(true)
     io.write("MIXED STATS OK\n")
   end
