@@ -213,7 +213,7 @@ end
 
 function HR.StatsElapsed()
     if not s then return 0 end
-    return (s.stoppedAt or GetTime()) - s.startedAt
+    return (s.stoppedAt or s.pausedAt or GetTime()) - s.startedAt - (s.pausedTotal or 0)
 end
 
 local function gatherTotal()
@@ -286,10 +286,21 @@ function HR.StatsTotal()
     return total, unpriced
 end
 
-function HR:StatsStart()
+function HR.StatsState()
+    if not s then return "none" end
+    if s.stoppedAt then return "stopped" end
+    if s.pausedAt then return "paused" end
+    return "running"
+end
+
+function HR:StatsStart(manual, region, category)
     if self.SessionsFlush then self:SessionsFlush() end
     s = newSession()
-    s.region, s.category = self.route and self.route.region, self.route and self.route.category
+    if manual then
+        s.region, s.category = region, category
+    else
+        s.region, s.category = self.route and self.route.region, self.route and self.route.category
+    end
     gather, lootWin = nil, nil
     self:RefreshPrices()
     self:UpdateStats()
@@ -308,9 +319,38 @@ function HR.StatsSnapshot()
         gather = (gatherTotal()), kills = (lootTotal()), items = top, detail = HR.StatsLiveText()}
 end
 
+function HR.StatsPause()
+    if HR.StatsState() ~= "running" then return false end
+    s.pausedAt = GetTime()
+    gather, lootWin = nil, nil
+    HR:UpdateStats()
+    return true
+end
+
+function HR.StatsResume()
+    if HR.StatsState() ~= "paused" then return false end
+    s.pausedTotal = (s.pausedTotal or 0) + (GetTime() - s.pausedAt)
+    s.pausedAt = nil
+    HR:UpdateStats()
+    return true
+end
+
+function HR.StatsPauseToggle()
+    if HR.StatsState() == "paused" then return HR.StatsResume() end
+    return HR.StatsPause()
+end
+
+function HR.StatsStopClick()
+    local state = HR.StatsState()
+    if state ~= "running" and state ~= "paused" then return false end
+    HR:StatsStop(true)
+    return true
+end
+
 function HR:StatsStop(ask)
     if s and not s.stoppedAt then
-        s.stoppedAt = GetTime()
+        s.stoppedAt = s.pausedAt or GetTime()
+        s.pausedAt = nil
         local snap = HR.StatsSnapshot()
         if ask and self.SessionsAsk and HR.SessionEligible and HR.SessionEligible(snap) then
             self:SessionsAsk(snap)
@@ -342,7 +382,7 @@ function HR.StatsResetAsk()
 end
 
 local function add(id, link, n, kind)
-    if not s or s.stoppedAt then return end
+    if not s or s.stoppedAt or s.pausedAt then return end
     local e = s.items[id]
     if not e then
         local name = type(link) == "string" and link:match("|h%[(.-)%]|h") or itemInfo(id) or ITEMS[id] or ("item " .. id)
@@ -396,7 +436,7 @@ local function closeWindow(g)
 end
 
 function HR.StatsGatherStart(kind)
-    if not s or s.stoppedAt then return end
+    if not s or s.stoppedAt or s.pausedAt then return end
     if gather then local prev = gather gather = nil settle(prev) end
     gather = {open = true, closeAt = GetTime() + GATHER_MAX, snap = snapshot(), counted = {}, kind = kind}
     local g = gather
@@ -406,7 +446,7 @@ function HR.StatsGatherStart(kind)
 end
 
 function HR.StatsGatherEnd(success)
-    if success and s and not s.stoppedAt then
+    if success and s and not s.stoppedAt and not s.pausedAt then
         s.gathers = s.gathers + 1
         HR:UpdateStats()
     end
@@ -440,7 +480,7 @@ local function creatureSource()
 end
 
 function HR.LootEvent(event)
-    if not s or s.stoppedAt then return end
+    if not s or s.stoppedAt or s.pausedAt then return end
     if event == "LOOT_OPENED" then
         local creature, guid = creatureSource()
         lootWin = {open = true, creature = creature, closeAt = 0}
@@ -493,7 +533,7 @@ function HR.StatsDebug()
 end
 
 local function addKillItem(id, link, n, q)
-    if q == nil or q > 2 or not s or s.stoppedAt or not countLoot() then return false end
+    if q == nil or q > 2 or not s or s.stoppedAt or s.pausedAt or not countLoot() then return false end
     local e = s.loot.items[id]
     if not e then
         local name = type(link) == "string" and link:match("|h%[(.-)%]|h") or ("item " .. id)
@@ -513,7 +553,7 @@ local function amountPattern(global, fallback)
 end
 
 function HR.StatsMoney(message)
-    if not s or s.stoppedAt or not countLoot() or not lootWindowOpen() then return end
+    if not s or s.stoppedAt or s.pausedAt or not countLoot() or not lootWindowOpen() then return end
     if type(message) ~= "string" or isSecret(message) then return end
     local you = _G.YOU_LOOT_MONEY
     local mine
@@ -536,7 +576,7 @@ local function plainText(message)
 end
 
 local function dropped(message, why)
-    if s and not s.stoppedAt then record({text = plainText(message), target = "ignored", why = why}) end
+    if s and not s.stoppedAt and not s.pausedAt then record({text = plainText(message), target = "ignored", why = why}) end
 end
 
 function HR.StatsLoot(message)
@@ -588,7 +628,7 @@ end
 
 local function lines()
     local names, values, rates, body = {}, {}, {}, {}
-    if not s then return {"No route yet."}, 0, {"No route yet."}, {""}, {""} end
+    if not s then return {"Press Start to count a session."}, 0, {"Press Start to count a session."}, {""}, {""} end
     local el = HR.StatsElapsed()
     local function rate(v, color)
         local text = el >= 60 and money(v / el * 3600) .. "/h" or "..."
@@ -677,8 +717,9 @@ function HR.StatsLiveText()
     local total, unpriced = HR.StatsTotal()
     local el = HR.StatsElapsed()
     local perHour = el >= 60 and money(total / el * 3600) .. "/h" or "..."
-    local duration = ("Route time: %s%s, %d gathered"):format(clock(el), s and s.stoppedAt and " (stopped)" or "", s and s.gathers or 0)
+    local duration = ("Route time: %s%s, %d gathered"):format(clock(el), s and s.stoppedAt and " (stopped)" or (s and s.pausedAt and " (paused)" or ""), s and s.gathers or 0)
     if countLoot() then duration = duration .. (", %d kills"):format(s and s.kills or 0) end
+    if not s then duration = "Not started" end
     return {
         duration = duration,
         body = table.concat(body, "\n"),
@@ -777,6 +818,17 @@ local function build()
     back:SetScript("OnClick", function() HR.StatsViewLive() end)
     back:Hide()
     win.backButton = back
+    local function small(text, x, onClick)
+        local btn = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+        btn:SetSize(56, 17)
+        btn:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", x, 10)
+        btn:SetText(text)
+        btn:SetScript("OnClick", onClick)
+        return btn
+    end
+    win.startButton = small("Start", 10, function() HR.StatsStartClick() end)
+    win.pauseButton = small("Pause", 70, function() HR.StatsPauseToggle() end)
+    win.stopButton = small("Stop", 130, function() HR.StatsStopClick() end)
     win.scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
     win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -TOP)
     win.scroll:SetSize(ROW_W, LINE_H * VISIBLE)
@@ -808,6 +860,203 @@ local function build()
     win.perHourDetail:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -TOP - LINE_H * VISIBLE - 52)
 end
 
+local dlg = {}
+local dialog
+local DIALOG_ROWS = 6
+
+function HR.StatsDialogMatches(query)
+    local q = HR.normalize(type(query) == "string" and query or "")
+    local out = {}
+    for _, region in ipairs(HR:GetRegions(dlg.category or "herbs")) do
+        local hit = q == ""
+        if not hit then
+            for _, n in ipairs(HR.RegionNames(region)) do
+                if HR.normalize(n):find(q, 1, true) then hit = true break end
+            end
+        end
+        if hit then out[#out + 1] = region end
+    end
+    return out
+end
+
+function HR.StatsDialogState()
+    return dlg
+end
+
+local function dialogRefresh()
+    if not dialog then return end
+    local name = dlg.region and HR.RegionLabel(dlg.region) or dlg.zoneName or "Unknown zone"
+    dialog.zoneButton:SetText(name)
+    dialog.here:SetText(dlg.region and dlg.region == dlg.here and "(you are here)" or "")
+    for c, check in pairs(dialog.cats) do check:SetChecked(dlg.category == c) end
+    dialog.note:SetText(dlg.region and "Counted from now on; saved in Sessions when it ends."
+        or "No route data for this zone: stats are counted but the session is not saved in Sessions.")
+    dlg.matches = HR.StatsDialogMatches(dialog.search:GetText())
+    local first = (dlg.offset or 0) + 1
+    for i = 1, DIALOG_ROWS do
+        local region = dlg.matches[first + i - 1]
+        local row = dialog.rows[i]
+        row.region = region
+        if region then
+            row:SetText(HR.RegionLabel(region) .. (region == dlg.here and "  (you are here)" or ""))
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+end
+
+function HR.StatsDialogSetRegion(region)
+    dlg.region = region
+    dlg.zoneName = nil
+    dlg.offset = 0
+    if dialog then dialog.popup:Hide() end
+    dialogRefresh()
+end
+
+function HR.StatsDialogSetCategory(category)
+    if not HR.categories[category] then return end
+    dlg.category = category
+    dialogRefresh()
+end
+
+function HR.StatsDialogConfirm()
+    local region, category = dlg.region, dlg.category or "herbs"
+    if dialog then dialog:Hide() end
+    HR:StatsStart(true, region, category)
+    return region, category
+end
+
+local function buildDialog()
+    dialog = CreateFrame("Frame", "HerbRouteStatsStartFrame", win, "BackdropTemplate")
+    dialog:SetFrameStrata("DIALOG")
+    dialog:SetSize(317, 250)
+    dialog:SetPoint("CENTER", win, "CENTER", 0, 10)
+    dialog:SetBackdrop({
+        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 12, insets = {left = 3, right = 3, top = 3, bottom = 3},
+    })
+    dialog:SetBackdropColor(0.09, 0.07, 0.04, 0.98)
+    dialog:EnableMouse(true)
+    dialog:Hide()
+    local title = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOP", dialog, "TOP", 0, -12)
+    title:SetText("Start a session")
+    local zone = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    zone:SetPoint("TOPLEFT", dialog, "TOPLEFT", 16, -40)
+    zone:SetText("Zone")
+    dialog.here = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    dialog.here:SetPoint("LEFT", zone, "RIGHT", 6, 0)
+    dialog.here:SetTextColor(0.5, 0.8, 0.5)
+    dialog.zoneButton = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+    dialog.zoneButton:SetSize(285, 22)
+    dialog.zoneButton:SetPoint("TOPLEFT", dialog, "TOPLEFT", 16, -58)
+    dialog.zoneButton:SetScript("OnClick", function() dialog.popup:SetShown(not dialog.popup:IsShown()) end)
+
+    local cat = dialog:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    cat:SetPoint("TOPLEFT", dialog, "TOPLEFT", 16, -92)
+    cat:SetText("Category")
+    dialog.cats = {}
+    for i, c in ipairs({"herbs", "ores", "both"}) do
+        local check = CreateFrame("CheckButton", nil, dialog, "UICheckButtonTemplate")
+        check:SetSize(24, 24)
+        check:SetPoint("TOPLEFT", dialog, "TOPLEFT", 12 + (i - 1) * 80, -108)
+        local fs = check:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        fs:SetPoint("LEFT", check, "RIGHT", 2, 1)
+        fs:SetText(c == "herbs" and "Herbs" or c == "ores" and "Ores" or "Both")
+        check:SetScript("OnClick", function() HR.StatsDialogSetCategory(c) end)
+        dialog.cats[c] = check
+    end
+    dialog.note = dialog:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    dialog.note:SetPoint("TOPLEFT", dialog, "TOPLEFT", 16, -146)
+    dialog.note:SetWidth(285)
+    dialog.note:SetJustifyH("LEFT")
+
+    local ok = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+    ok:SetSize(90, 22)
+    ok:SetPoint("BOTTOMLEFT", dialog, "BOTTOMLEFT", 40, 14)
+    ok:SetText("Start")
+    ok:SetScript("OnClick", function() HR.StatsDialogConfirm() end)
+    local cancel = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+    cancel:SetSize(90, 22)
+    cancel:SetPoint("BOTTOMRIGHT", dialog, "BOTTOMRIGHT", -40, 14)
+    cancel:SetText("Cancel")
+    cancel:SetScript("OnClick", function() dialog:Hide() end)
+
+    local popup = CreateFrame("Frame", nil, dialog, "BackdropTemplate")
+    popup:SetFrameStrata("FULLSCREEN_DIALOG")
+    popup:SetSize(285, 30 + DIALOG_ROWS * 18)
+    popup:SetPoint("TOPLEFT", dialog.zoneButton, "BOTTOMLEFT", 0, -2)
+    popup:SetBackdrop({
+        bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 12, insets = {left = 3, right = 3, top = 3, bottom = 3},
+    })
+    popup:SetBackdropColor(0.05, 0.05, 0.05, 0.98)
+    popup:EnableMouseWheel(true)
+    popup:Hide()
+    dialog.popup = popup
+    local search = CreateFrame("EditBox", nil, popup, "InputBoxTemplate")
+    search:SetSize(250, 20)
+    search:SetPoint("TOPLEFT", 14, -6)
+    search:SetAutoFocus(false)
+    search:SetScript("OnTextChanged", function() dlg.offset = 0 dialogRefresh() end)
+    search:SetScript("OnEnterPressed", function()
+        if dlg.matches and dlg.matches[1] then HR.StatsDialogSetRegion(dlg.matches[1]) end
+    end)
+    search:SetScript("OnEscapePressed", function() popup:Hide() end)
+    dialog.search = search
+    popup:SetScript("OnMouseWheel", function(_, delta)
+        local maxOffset = math.max(0, #(dlg.matches or {}) - DIALOG_ROWS)
+        dlg.offset = math.max(0, math.min(maxOffset, (dlg.offset or 0) - delta))
+        dialogRefresh()
+    end)
+    popup:SetScript("OnShow", function() search:SetText("") search:SetFocus() end)
+    dialog.rows = {}
+    for i = 1, DIALOG_ROWS do
+        local row = CreateFrame("Button", nil, popup)
+        row:SetSize(265, 18)
+        row:SetPoint("TOPLEFT", popup, "TOPLEFT", 8, -28 - (i - 1) * 18)
+        row:SetNormalFontObject("GameFontHighlightSmall")
+        row:SetHighlightFontObject("GameFontNormalSmall")
+        row:SetScript("OnClick", function(self) if self.region then HR.StatsDialogSetRegion(self.region) end end)
+        dialog.rows[i] = row
+    end
+end
+
+function HR.StatsDialogOpen()
+    if not win then build() end
+    if not dialog then buildDialog() end
+    local region = HR:GetCurrentRegion()
+    dlg.here = region
+    dlg.region = region
+    dlg.zoneName = nil
+    if not region then
+        local m = TomTom:GetCurrentPlayerPosition()
+        local info = m and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(m)
+        dlg.zoneName = info and info.name or "Unknown zone"
+    end
+    dlg.category = HR.categories[HR.db.category] and HR.db.category or "herbs"
+    dlg.offset = 0
+    dialog.popup:Hide()
+    dialog.search:SetText("")
+    dialog:Show()
+    dialogRefresh()
+end
+
+function HR.StatsStartClick()
+    local state = HR.StatsState()
+    if state == "running" or state == "paused" then return false end
+    if HR.route then
+        HR:StatsStart()
+        return true
+    end
+    HR:ToggleStats(true)
+    HR.StatsDialogOpen()
+    return true
+end
+
 local function tick()
     if not win or not settings().shown or ticking then return end
     ticking = true
@@ -825,6 +1074,13 @@ function HR:UpdateStats()
     win.lootCheck:SetChecked(countLoot())
     win.lootCheck:SetShown(not viewing)
     win.resetButton:SetShown(not viewing)
+    local state = HR.StatsState()
+    for _, b in ipairs({win.startButton, win.pauseButton, win.stopButton}) do b:SetShown(viewing == nil) end
+    win.startButton:SetEnabled(state == "none" or state == "stopped")
+    win.pauseButton:SetText(state == "paused" and "Resume" or "Pause")
+    win.pauseButton:SetEnabled(state == "running" or state == "paused")
+    win.stopButton:SetEnabled(state == "running" or state == "paused")
+    win.resetButton:SetEnabled(state ~= "none")
     win.backButton:SetShown(viewing ~= nil)
     win.duration:SetText(t.duration)
     win.total:SetText(t.total)
