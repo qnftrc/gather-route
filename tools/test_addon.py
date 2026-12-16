@@ -1882,8 +1882,8 @@ do
   db.chat = true
   HR.MigrateDB(db)
   assert(db.chat == true, "the player's own choice is kept afterwards")
-  assert(HR.UIHeight("region", false) == 420 and HR.UIHeight("region", true) == 672)
-  assert(HR.UIHeight("value", false) == 430 and HR.UIHeight("value", true) == 682)
+  assert(HR.UIHeight("region", false) == 420 and HR.UIHeight("region", true) == 696)
+  assert(HR.UIHeight("value", false) == 430 and HR.UIHeight("value", true) == 706)
 
   HR.db.prices = {[7911] = {c = 8500, at = 1700000000}, [10620] = {c = 12000, at = 1700000000}, [13468] = {c = 380000, at = 1700000000}, [13463] = {c = 15000, at = 1700000000}}
   HR.db.mergeDuplicates = true
@@ -1932,9 +1932,9 @@ do
   HR:ToggleBrowseItem("Black Lotus"); HR:ToggleBrowseItem("Dreamfoil")
   printed = {}; HR.UIGenerate()
   assert(msgs():find("Select at least one", 1, true), msgs())
-  assert(HR:SetOptionsShown(true) == 682 and HR:SetOptionsShown(false) == 430)
+  assert(HR:SetOptionsShown(true) == 706 and HR:SetOptionsShown(false) == 430)
   HR:SetBrowseMode("region")
-  assert(HR:SetOptionsShown(true) == 672 and HR:SetOptionsShown(false) == 420)
+  assert(HR:SetOptionsShown(true) == 696 and HR:SetOptionsShown(false) == 420)
   HR.db.browseItems = {}
   HR.db.overrides = {}; HR:BuildMaps()
   io.write("VALUE VIEW OK\n")
@@ -2340,7 +2340,7 @@ do
     local shown = 0
     for _, row in ipairs(f.rows) do if row:IsShown() then shown = shown + 1 end end
     assert(shown == #names, "one row per herb and ore")
-    assert(HR.UIHeight("region", true, "both") == 752 and HR.UIHeight("region", true, "herbs") == 672 and HR.UIHeight("region", false, "both") == 420)
+    assert(HR.UIHeight("region", true, "both") == 776 and HR.UIHeight("region", true, "herbs") == 696 and HR.UIHeight("region", false, "both") == 420)
     local a, b = HR:GetHerbs(region, "herbs")[1], HR:GetHerbs(region, "ores")[1]
     assert(HR:CountPoints(region, a, "both") == HR:CountPoints(region, a, "herbs") and HR:CountPoints(region, b, "both") == HR:CountPoints(region, b, "ores"))
     HR.UIGenerate(); RunTimers()
@@ -2407,6 +2407,37 @@ do
     assert(nm:find("Plain Stone x1", 1, true) < nm:find("  Ores", 1, true), "the window kind wins over the name: " .. nm)
     HR:StopRoute(true)
     io.write("MIXED STATS OK\n")
+  end
+
+  do
+    HR:StopRoute(true)
+    HR.db.guide = false
+    HR:UseZone("Stranglethorn Vale", "herbs")
+    HR.UIGenerate(); RunTimers()
+    local r = HR.route
+    assert(r and r.guide == false, "the route remembers it has no guide")
+    assert(#WP() == 0 and r.current == nil, "no TomTom waypoint without the guide")
+    local i0, fired = r.index, false
+    local was = HR.PointGeometry
+    HR.PointGeometry = function(rt, i)
+      if not fired and rt.index == i0 and i == i0 then fired = true return {dist = HR.db.radius + 30} end
+      if fired and rt.index == i0 and i == i0 then return {dist = HR.db.radius - 1} end
+      return {dist = 500}
+    end
+    RunTimers()
+    assert(r.index > i0, "the arrival is detected by the add-on")
+    assert(#WP() == 0, "still no waypoint after the arrival")
+    assert(pcall(HR.UpdateOverlay, HR), "points-only overlay draws without error")
+    HR.PointGeometry = was
+    HR:ToggleUI(); HR:UpdateUI()
+    SlashCmdList.HERBROUTE("guide on"); assert(HR.db.guide == true)
+    SlashCmdList.HERBROUTE("guide off"); assert(HR.db.guide == false)
+    SlashCmdList.HERBROUTE("guide on")
+    HR:StopRoute(true)
+    HR:UseZone("Stranglethorn Vale", "herbs"); HR.UIGenerate(); RunTimers()
+    assert(HR.route.guide == true and #WP() == 1, "the guide comes back with the box checked")
+    HR:StopRoute(true)
+    io.write("GUIDE OFF OK\n")
   end
 end
 ''')

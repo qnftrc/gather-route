@@ -58,8 +58,30 @@ local function addPoint(r, i, opts)
     return TomTom:SetCustomWaypoint(r.mapID, p.x / 100, p.y / 100, opts)
 end
 
+local ARRIVAL_TICK = 0.5
+
+-- Route without TomTom guide: nothing is sent to TomTom, the arrival is detected here.
+local function watchArrival(r)
+    if r.watching then return end
+    r.watching = true
+    local function loop()
+        if HR.route ~= r then r.watching = nil return end
+        local p = r.points[r.index]
+        local g = p and HR.PointGeometry and HR.PointGeometry(r, r.index)
+        if g and g.dist and g.dist <= HR.db.radius and not HR.generating then HR:Advance() end
+        C_Timer.After(ARRIVAL_TICK, loop)
+    end
+    C_Timer.After(ARRIVAL_TICK, loop)
+end
+
 -- Follow mode: one active waypoint at a time. Reaching it activates the next.
 local function showCurrent(r)
+    if r.guide == false then
+        r.current = nil
+        watchArrival(r)
+        if HR.MixedPoint then HR:MixedPoint() end
+        return
+    end
     local radius = HR.db.radius
     local callbacks = TomTom:DefaultCallbacks({cleardistance = 0, arrivaldistance = radius})
     local ping = callbacks.distance[radius]
@@ -396,6 +418,7 @@ function HR:StartRoute(region, mapID, points, start, length, category)
         index = 1,
         mode = "follow",
         removed = {},
+        guide = self.db.guide ~= false,
     }
     r.herbSet = {}
     for _, p in ipairs(points) do r.herbSet[p.herb] = true end

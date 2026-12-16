@@ -10,6 +10,7 @@ local defaults = {
     switchAuto = false,
     alertDist = 60,
     radius = 15,
+    guide = true,
     showMap = true,
     showMinimap = true,
     isolateTracking = true,
@@ -188,6 +189,10 @@ local function handleSlash(msg)
         elseif arg == "probe" then HR:StatsProbe()
         elseif arg == "debug" then for _, l in ipairs(HR.StatsDebug()) do HR:Say(l) end
         else HR:ToggleStats() end
+    elseif cmd == "guide" then
+        local arg = rest:lower()
+        if arg == "on" or arg == "off" then HR.db.guide = arg == "on" end
+        HR:Print("TomTom guide for the next routes: " .. (HR.db.guide == false and "off (points only, drawn on the maps)" or "on") .. " (/hr guide on|off, or the box of the window).")
     elseif cmd == "sessions" then
         HR:ToggleSessions()
     elseif cmd == "gather" then

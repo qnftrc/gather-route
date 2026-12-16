@@ -43,10 +43,15 @@ local function getDot(pool, parent, i, size)
         t.rim:SetTexture(DOT)
         t.rim:SetDesaturated(true)
         t.rim:SetVertexColor(1, 1, 1, 1)
+        t.halo = parent:CreateTexture(nil, "OVERLAY", nil, -1)
+        t.halo:SetTexture(DOT)
+        t.halo:SetDesaturated(true)
+        t.halo:SetVertexColor(0.2, 1, 0.3, 1)
         pool[i] = t
     end
     t:SetSize(size, size)
     t.rim:SetSize(size + 3, size + 3)
+    t.halo:SetSize(size + 10, size + 10)
     return t
 end
 
@@ -58,6 +63,9 @@ local function placeDot(d, r, i, relTo, relPoint, x, y)
     d.rim:ClearAllPoints()
     d.rim:SetPoint("CENTER", relTo, relPoint, x, y)
     d.rim:Show()
+    d.halo:ClearAllPoints()
+    d.halo:SetPoint("CENTER", relTo, relPoint, x, y)
+    d.halo:SetShown(r.guide == false and i == r.index)
     d:Show()
 end
 
@@ -83,6 +91,7 @@ local function hideFrom(pool, n)
     for i = n, #pool do
         pool[i]:Hide()
         if pool[i].rim then pool[i].rim:Hide() end
+        if pool[i].halo then pool[i].halo:Hide() end
     end
 end
 
@@ -221,16 +230,18 @@ function refreshMap()
     for i = first, last do
         local p = pts[i]
         if not (r.removed and r.removed[i]) then
-            used = used + 1
-            local line = getLine(mapLines, mapFrame, used)
-            local c = color(i, r.index)
-            local boost = GetTime() < boostUntil
-            if boost then c = {1, 0, 1, 1} end
-            line:SetColorTexture(c[1], c[2], c[3], c[4])
-            line:SetThickness(boost and 6 or (i == r.index and 3 or 2))
-            line:SetStartPoint("TOPLEFT", canvas, prev.x / 100 * w, -prev.y / 100 * h)
-            line:SetEndPoint("TOPLEFT", canvas, p.x / 100 * w, -p.y / 100 * h)
-            line:Show()
+            if r.guide ~= false then
+                used = used + 1
+                local line = getLine(mapLines, mapFrame, used)
+                local c = color(i, r.index)
+                local boost = GetTime() < boostUntil
+                if boost then c = {1, 0, 1, 1} end
+                line:SetColorTexture(c[1], c[2], c[3], c[4])
+                line:SetThickness(boost and 6 or (i == r.index and 3 or 2))
+                line:SetStartPoint("TOPLEFT", canvas, prev.x / 100 * w, -prev.y / 100 * h)
+                line:SetEndPoint("TOPLEFT", canvas, p.x / 100 * w, -p.y / 100 * h)
+                line:Show()
+            end
             prev = p
         end
     end
@@ -324,7 +335,7 @@ local function refreshMinimap()
         local fx, fy = dx / radius, dy / radius
 
         local ax, ay, bx, by = clip(pfx, pfy, fx, fy)
-        if ax then
+        if ax and r.guide ~= false then
             used = used + 1
             local line = getLine(miniLines, miniFrame, used)
             local c = color(i, r.index)

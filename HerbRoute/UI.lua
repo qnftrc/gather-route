@@ -246,7 +246,7 @@ local function optionsShown()
 end
 
 function HR.UIHeight(mode, shown, category)
-    return (shown and 672 or 420) + (mode == "value" and 10 or 0) + (shown and category == "both" and 80 or 0)
+    return (shown and 696 or 420) + (mode == "value" and 10 or 0) + (shown and category == "both" and 80 or 0)
 end
 
 local function applyLayout()
@@ -552,7 +552,7 @@ end
 
 local function build()
     ui = CreateFrame("Frame", "HerbRouteFrame", UIParent, "BasicFrameTemplateWithInset")
-    ui:SetSize(380, 672)
+    ui:SetSize(380, 696)
     ui:SetPoint("CENTER")
     ui:SetMovable(true)
     ui:EnableMouse(true)
@@ -689,9 +689,13 @@ local function build()
         HR.db.chat = self:GetChecked() and true or false
     end))
 
-    ui.radiusText = option(label(ui.lower, "", "TOPLEFT", 16, -278))
+    ui.guide = option(check(ui.lower, "Guide with TomTom (off: points only)", 12, -266, function(self)
+        HR.db.guide = self:GetChecked() and true or false
+    end))
+
+    ui.radiusText = option(label(ui.lower, "", "TOPLEFT", 16, -302))
     local slider = option(CreateFrame("Slider", nil, ui.lower, "OptionsSliderTemplate"))
-    slider:SetPoint("TOPLEFT", ui.lower, "TOPLEFT", 150, -280)
+    slider:SetPoint("TOPLEFT", ui.lower, "TOPLEFT", 150, -304)
     slider:SetSize(210, 16)
     slider:SetMinMaxValues(5, 40)
     slider:SetValueStep(1)
@@ -717,19 +721,19 @@ local function build()
         if s.Text then s.Text:SetText("") end
         return s
     end
-    ui.switchAuto = mixedOption(check(ui.lower, "Switch tracking automatically (off: alert)", 12, -306, function(self)
+    ui.switchAuto = mixedOption(check(ui.lower, "Switch tracking automatically (off: alert)", 12, -330, function(self)
         HR.db.switchAuto = self:GetChecked() and true or false
         ui.alertSlider:SetEnabled(not HR.db.switchAuto)
         HR:MixedUpdate()
     end))
-    ui.costText = mixedOption(label(ui.lower, "", "TOPLEFT", 16, -338))
-    ui.costSlider = newSlider(-340, 0, 20)
+    ui.costText = mixedOption(label(ui.lower, "", "TOPLEFT", 16, -362))
+    ui.costSlider = newSlider(-364, 0, 20)
     ui.costSlider:SetScript("OnValueChanged", function(_, value)
         HR.db.switchCost = math.floor(value + 0.5)
         ui.costText:SetText(("Switch cost: %d"):format(HR.db.switchCost))
     end)
-    ui.alertText = mixedOption(label(ui.lower, "", "TOPLEFT", 16, -366))
-    ui.alertSlider = newSlider(-368, 10, 150)
+    ui.alertText = mixedOption(label(ui.lower, "", "TOPLEFT", 16, -390))
+    ui.alertSlider = newSlider(-392, 10, 150)
     ui.alertSlider:SetScript("OnValueChanged", function(_, value)
         HR.db.alertDist = math.floor(value + 0.5)
         ui.alertText:SetText(("Alert at: %d yd"):format(HR.db.alertDist))
@@ -780,6 +784,7 @@ local function build()
         ui.nearest:SetChecked(HR.db.nearest ~= false)
         ui.combat:SetChecked(HR.db.verifyCombat == true)
         ui.chat:SetChecked(HR.db.chat ~= false)
+        ui.guide:SetChecked(HR.db.guide ~= false)
         ui.slider:SetValue(HR.db.radius)
         ui.switchAuto:SetChecked(HR.db.switchAuto == true)
         ui.costSlider:SetValue(HR.db.switchCost or 3)
@@ -812,8 +817,13 @@ function HR:UpdateUI()
     elseif active then
         local i, n = self:GetProgress()
         local removed = self.route.removedCount or 0
-        ui.status:SetText(("%s: point %d / %d%s"):format(HR.RegionLabel(self.route.region), i, n,
-            removed > 0 and (", " .. removed .. " removed") or ""))
+        if self.route.guide == false then
+            ui.status:SetText(("Points only (no TomTom guide): %d / %d%s"):format(i, n,
+                removed > 0 and (", " .. removed .. " removed") or ""))
+        else
+            ui.status:SetText(("%s: point %d / %d%s"):format(HR.RegionLabel(self.route.region), i, n,
+                removed > 0 and (", " .. removed .. " removed") or ""))
+        end
     else
         ui.status:SetText("No active route")
     end
